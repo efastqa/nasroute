@@ -1,0 +1,39 @@
+# Nasroute implementation plan
+
+## Product direction
+Nasroute is a mobile-first, offline-friendly delivery companion for one Vansale vehicle and one driver. The primary loop is: load vehicle stock, scan/search an item at a customer stop, set quantity and selling price, review the basket, complete the delivery, and see stock/history afterwards.
+
+## Implementation approach
+- React + TypeScript single-page app inside the initialized web-db-user project.
+- Browser-local persistence (`localStorage`) for the first usable version so stock and delivery history survive refreshes and remain available in poor connectivity; the initialized server/database foundation is retained for a future authenticated sync layer.
+- Product records support one or more barcodes, starting quantity, default price, and a live remaining quantity.
+- Barcode flow uses the browser camera when `BarcodeDetector` and camera permissions are available, with manual barcode entry and item search as reliable fallbacks.
+- A delivery basket allows multiple scanned items, editable quantity and price, running total, stock guardrails, and a final customer summary before stock is deducted.
+- Stock and delivery views are accessible from a compact bottom navigation designed for one-handed use.
+
+## Project structure
+- `client/src/pages/Home.tsx`: app shell, view switching, stock loading, scan/delivery, and history screens.
+- `client/src/index.css`: Nasroute visual system, responsive layout, touch targets, cards, and scanner treatment.
+- `client/src/App.tsx`: route entry and starter providers.
+- `public/manus-routes.json`: declared page routes for the managed preview.
+- `drizzle/schema.ts`, `server/db.ts`, `server/routers.ts`: initialized backend/database foundation kept ready for future multi-device sync.
+
+## Design direction
+### Style options
+- **Field notebook utility** — tactile off-white canvas, ink typography, dark navy blocks, and amber delivery markers. Probability 0.06.
+- **Industrial dispatch console** — high-contrast charcoal, signal orange, hard-edged panels, and monospace detail labels. Probability 0.91.
+- **Soft logistics dashboard** — airy white space, muted teal, rounded cards, and gentle status colors. Probability 0.03.
+
+### Chosen style: Industrial dispatch console
+- **Design Movement:** contemporary industrial wayfinding mixed with a rugged fleet tablet interface.
+- **Core Principles:** thumb-first hierarchy; scan before type; high-confidence status; every action has an obvious next step.
+- **Color Philosophy:** deep ink/navy grounds the app like a vehicle dashboard; warm orange is the ownable "route signal" for actions and attention; pale sand surfaces reduce glare in a cab; mint/green confirms stock and completed deliveries.
+- **Layout Paradigm:** a dashboard spine with a large route-signal header, stacked work cards, and a fixed bottom tool rail instead of a centered grid.
+- **Signature Elements:** route-signal orange pill, oversized numeric stock quantities, and barcode-style vertical stripe motif on scan cards.
+- **Interaction Philosophy:** keep high-frequency actions within one tap; use sheets and focused inline controls rather than deep pages; prevent impossible deliveries before submission.
+- **Animation:** quick 160–220ms slide/fade for view changes, a gentle pulse on the live scanner state, and a short success lift on delivery completion; no decorative motion while driving.
+- **Typography System:** use a system sans for readable labels and headings, with `ui-monospace` only for barcodes, order IDs, and quantities that benefit from tabular rhythm. Strong numeric hierarchy over dense text.
+- **Brand Essence:** the fastest, clearest way for a Vansale driver to move stock from vehicle to customer. Practical, focused, reassuring.
+- **Brand Voice:** direct, calm, and action-oriented. Example lines: “Scan the next item.” and “Ready to hand over.”
+- **Wordmark & Logo:** a compact wordmark paired with a route-arrow mark formed from two offset chevrons, suggesting a van moving from stock to customer.
+- **Signature Brand Color:** route-signal orange `#FF6B35`.

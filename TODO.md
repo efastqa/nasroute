@@ -1,0 +1,20 @@
+# Nasroute TODO
+
+## Vehicle stock loading
+- [x] The driver can load multiple items for the one Vansale vehicle.
+- [x] Each item supports one or more barcodes, a starting quantity, and a price.
+- [x] Loaded stock is visible in a clear stock overview with remaining quantities and stock values.
+
+## Scan-first delivery entry
+- [x] During delivery, the driver can scan an item barcode from the phone camera.
+- [x] After a scan, the app immediately shows the matching item, available vehicle stock, and current price.
+- [x] Manual barcode entry and item search remain available when camera scanning is unavailable.
+- [x] The driver can choose the delivered quantity and selling price for each scanned item.
+- [x] A delivery can contain multiple scanned items in one basket with running quantities and total value.
+- [x] The app prevents quantities from exceeding available stock.
+
+## Delivery completion and history
+- [x] Before completion, the driver sees a clear customer-facing order summary.
+- [x] Completing a delivery automatically deducts delivered quantities from vehicle stock.
+- [x] Delivery records include date, delivered items, quantities, prices, totals, and transaction details.
+- [x] The driver can review delivery history after completing a delivery.
