@@ -108,7 +108,7 @@ const seedDeliveries: Delivery[] = [
   },
 ];
 
-const money = (value: number) => `$${value.toFixed(2)}`;
+const money = (value: number) => `QAR ${value.toFixed(2)}`;
 const dateLabel = (date: string) =>
   new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit", month: "short", day: "numeric" }).format(new Date(date));
 const readLocal = <T,>(key: string, fallback: T): T => {
