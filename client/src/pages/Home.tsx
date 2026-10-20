@@ -6,6 +6,7 @@ import {
   ChevronRight,
   CircleAlert,
   Clock3,
+  Download,
   History,
   Minus,
   PackageCheck,
@@ -16,6 +17,7 @@ import {
   ShoppingBasket,
   Trash2,
   Truck,
+  Upload,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -29,6 +31,7 @@ type Product = {
   category: string;
   barcodes: string[];
   quantity: number;
+  cost: number;
   price: number;
 };
 
@@ -55,6 +58,7 @@ const seedProducts: Product[] = [
     category: "Drinks",
     barcodes: ["6291003001012", "6291003001013"],
     quantity: 48,
+    cost: 0.85,
     price: 1.5,
   },
   {
@@ -64,6 +68,7 @@ const seedProducts: Product[] = [
     category: "Drinks",
     barcodes: ["6291003001449"],
     quantity: 22,
+    cost: 5.5,
     price: 8.75,
   },
   {
@@ -73,6 +78,7 @@ const seedProducts: Product[] = [
     category: "Snacks",
     barcodes: ["6291003002316", "6291003002317"],
     quantity: 16,
+    cost: 2.65,
     price: 4.25,
   },
   {
@@ -82,6 +88,7 @@ const seedProducts: Product[] = [
     category: "Home",
     barcodes: ["6291003008127"],
     quantity: 9,
+    cost: 4.1,
     price: 6.5,
   },
 ];
@@ -120,9 +127,36 @@ const readLocal = <T,>(key: string, fallback: T): T => {
   }
 };
 
+const csvCell = (value: string) => value.trim().replace(/^"|"$/g, "").replace(/""/g, '"');
+const parseCsv = (text: string) => {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    const next = text[index + 1];
+    if (char === '"' && quoted && next === '"') { cell += '"'; index += 1; continue; }
+    if (char === '"') { quoted = !quoted; continue; }
+    if (char === "," && !quoted) { row.push(cell); cell = ""; continue; }
+    if ((char === "\n" || char === "\r") && !quoted) {
+      if (char === "\r" && next === "\n") index += 1;
+      row.push(cell); cell = "";
+      if (row.some((value) => value.trim())) rows.push(row);
+      row = [];
+      continue;
+    }
+    cell += char;
+  }
+  if (cell || row.length) { row.push(cell); if (row.some((value) => value.trim())) rows.push(row); }
+  return rows;
+};
+const normalizeHeader = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+const csvTemplate = "barcode,item description,load van qty,cost,selling price\n6291003009999,Sample item,24,3.50,5.00\n";
+
 export default function Home() {
   const [view, setView] = useState<View>("home");
-  const [products, setProducts] = useState<Product[]>(() => readLocal("nasroute-products", seedProducts));
+  const [products, setProducts] = useState<Product[]>(() => readLocal<Product[]>("nasroute-products", seedProducts).map((product) => ({ ...product, cost: Number(product.cost ?? product.price ?? 0) })));
   const [deliveries, setDeliveries] = useState<Delivery[]>(() => readLocal("nasroute-deliveries", seedDeliveries));
   const [basket, setBasket] = useState<BasketLine[]>([]);
   const [barcode, setBarcode] = useState("");
@@ -133,11 +167,15 @@ export default function Home() {
   const [editPrice, setEditPrice] = useState(0);
   const [showBasket, setShowBasket] = useState(false);
   const [showLoad, setShowLoad] = useState(false);
+  const [showBulkLoad, setShowBulkLoad] = useState(false);
+  const [bulkPreview, setBulkPreview] = useState<Product[]>([]);
+  const [bulkError, setBulkError] = useState("");
   const [showCamera, setShowCamera] = useState(false);
   const [customer, setCustomer] = useState("");
   const [note, setNote] = useState("");
   const [toast, setToast] = useState("");
-  const [newProduct, setNewProduct] = useState({ name: "", barcodes: "", quantity: "", price: "", category: "General" });
+  const [newProduct, setNewProduct] = useState({ name: "", barcodes: "", quantity: "", cost: "", price: "", category: "General" });
+  const csvInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -305,13 +343,71 @@ export default function Home() {
     setToast(`Delivery ${delivery.id} completed.`);
   }
 
+  function previewCsv(file: File) {
+    setBulkError("");
+    setBulkPreview([]);
+    void file.text().then((text) => {
+      const rows = parseCsv(text);
+      if (rows.length < 2) { setBulkError("The CSV needs a header row and at least one item row."); return; }
+      const headers = rows[0].map(normalizeHeader);
+      const indexOf = (...names: string[]) => headers.findIndex((header) => names.includes(header));
+      const barcodeIndex = indexOf("barcode", "barcodes", "itembarcode");
+      const descriptionIndex = indexOf("itemdescription", "description", "itemname", "name");
+      const quantityIndex = indexOf("loadvanqty", "vanqty", "quantity", "qty");
+      const costIndex = indexOf("cost", "costprice", "unitcost");
+      const priceIndex = indexOf("sellingprice", "price", "saleprice");
+      if ([barcodeIndex, descriptionIndex, quantityIndex, costIndex, priceIndex].some((index) => index < 0)) {
+        setBulkError("Required columns: barcode, item description, load van qty, cost, selling price.");
+        return;
+      }
+      const parsed: Product[] = [];
+      let parseError = "";
+      rows.slice(1).forEach((row, rowNumber) => {
+        if (parseError) return;
+        const barcodes = csvCell(row[barcodeIndex] ?? "").split(/[|;]/).map((code) => code.trim()).filter(Boolean);
+        const name = csvCell(row[descriptionIndex] ?? "");
+        const quantity = Math.floor(Number(csvCell(row[quantityIndex] ?? "")));
+        const cost = Number(csvCell(row[costIndex] ?? ""));
+        const price = Number(csvCell(row[priceIndex] ?? ""));
+        if (!name && !barcodes.length && !row.some((value) => value.trim())) return;
+        if (!name || !barcodes.length || !Number.isFinite(quantity) || quantity < 0 || !Number.isFinite(cost) || cost < 0 || !Number.isFinite(price) || price < 0) {
+          parseError = `Row ${rowNumber + 1} is missing a valid description, barcode, quantity, cost, or selling price.`;
+          return;
+        }
+        parsed.push({ id: `csv-${Date.now()}-${rowNumber}`, name, sku: `CSV-${rowNumber}`, category: "Imported", barcodes, quantity, cost, price });
+      });
+      if (parseError) { setBulkError(parseError); return; }
+      if (!parsed.length) { setBulkError("No valid item rows were found in this CSV."); return; }
+      setBulkPreview(parsed);
+    }).catch(() => setBulkError("This CSV could not be read. Please choose a valid .csv file."));
+  }
+
+  function importCsvItems() {
+    if (!bulkPreview.length) return;
+    setProducts((current) => [...bulkPreview, ...current]);
+    setShowBulkLoad(false);
+    setBulkPreview([]);
+    setBulkError("");
+    setToast(`${bulkPreview.length} item${bulkPreview.length === 1 ? "" : "s"} loaded into the vehicle.`);
+  }
+
+  function downloadCsvTemplate() {
+    const url = URL.createObjectURL(new Blob([csvTemplate], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "nasroute-vehicle-stock-template.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   function loadStock() {
     const name = newProduct.name.trim();
     const quantity = Math.floor(Number(newProduct.quantity));
+    const cost = Number(newProduct.cost);
     const price = Number(newProduct.price);
     const barcodes = newProduct.barcodes.split(",").map((code) => code.trim()).filter(Boolean);
-    if (!name || !barcodes.length || !Number.isFinite(quantity) || quantity < 1 || !Number.isFinite(price) || price < 0) {
-      setToast("Add a name, barcode, quantity, and valid price.");
+    if (!name || !barcodes.length || !Number.isFinite(quantity) || quantity < 1 || !Number.isFinite(cost) || cost < 0 || !Number.isFinite(price) || price < 0) {
+      setToast("Add a name, barcode, quantity, cost, and selling price.");
       return;
     }
     const product: Product = {
@@ -321,10 +417,11 @@ export default function Home() {
       category: newProduct.category.trim() || "General",
       barcodes,
       quantity,
+      cost,
       price,
     };
     setProducts((current) => [product, ...current]);
-    setNewProduct({ name: "", barcodes: "", quantity: "", price: "", category: "General" });
+    setNewProduct({ name: "", barcodes: "", quantity: "", cost: "", price: "", category: "General" });
     setShowLoad(false);
     setToast(`${name} loaded into the vehicle.`);
   }
@@ -405,9 +502,9 @@ export default function Home() {
 
         {view === "stock" && (
           <section className="view-stack">
-            <div className="page-heading-row"><div><span className="eyebrow">VEHICLE INVENTORY</span><h1>Loaded stock</h1></div><button className="button primary compact-button" onClick={() => setShowLoad(true)}><Plus size={17} /> Load item</button></div>
+            <div className="page-heading-row"><div><span className="eyebrow">VEHICLE INVENTORY</span><h1>Loaded stock</h1></div><div className="stock-actions"><button className="button subtle compact-button" onClick={() => setShowBulkLoad(true)}><Upload size={16} /> Bulk CSV</button><button className="button primary compact-button" onClick={() => setShowLoad(true)}><Plus size={17} /> Load item</button></div></div>
             <div className="inventory-summary"><div><span>ITEM TYPES</span><strong>{products.length}</strong></div><div><span>UNITS ON BOARD</span><strong>{totalUnits}</strong></div><div><span>STOCK VALUE</span><strong>{money(stockValue)}</strong></div></div>
-            <div className="stock-list">{products.map((product) => <div className="stock-card" key={product.id}><div className="stock-card-top"><div className="product-avatar"><Barcode size={19} /></div><div className="watch-copy"><strong>{product.name}</strong><span>{product.sku} · {product.category}</span></div><span className={`stock-badge ${product.quantity <= 10 ? "warning" : "good"}`}>{product.quantity <= 10 ? "LOW" : "READY"}</span></div><div className="stock-card-bottom"><div><span>AVAILABLE</span><strong>{product.quantity}</strong><small>units</small></div><div><span>SELLING PRICE</span><strong>{money(product.price)}</strong><small>per unit</small></div><div><span>BARCODES</span><strong>{product.barcodes.length}</strong><small>registered</small></div></div></div>)}</div>
+            <div className="stock-list">{products.map((product) => <div className="stock-card" key={product.id}><div className="stock-card-top"><div className="product-avatar"><Barcode size={19} /></div><div className="watch-copy"><strong>{product.name}</strong><span>{product.sku} · {product.category}</span></div><span className={`stock-badge ${product.quantity <= 10 ? "warning" : "good"}`}>{product.quantity <= 10 ? "LOW" : "READY"}</span></div><div className="stock-card-bottom"><div><span>AVAILABLE</span><strong>{product.quantity}</strong><small>units</small></div><div><span>COST</span><strong>{money(product.cost)}</strong><small>per unit</small></div><div><span>SELLING PRICE</span><strong>{money(product.price)}</strong><small>per unit</small></div><div><span>BARCODES</span><strong>{product.barcodes.length}</strong><small>registered</small></div></div></div>)}</div>
           </section>
         )}
 
@@ -426,11 +523,13 @@ export default function Home() {
         <NavButton active={view === "history"} icon={<Clock3 size={20} />} label="History" onClick={() => setView("history")} />
       </nav>
 
-      {selectedProduct && <div className="modal-backdrop" onMouseDown={() => setSelectedProduct(null)}><div className="modal-sheet item-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">SCANNED ITEM</span><h2>{selectedProduct.name}</h2><p>{selectedProduct.sku} · {selectedProduct.quantity} available in vehicle</p></div><button className="icon-button" onClick={() => setSelectedProduct(null)}><X size={19} /></button></div><div className="edit-fields"><label>Quantity to deliver<div className="stepper"><button onClick={() => setEditQuantity((current) => Math.max(1, current - 1))}><Minus size={18} /></button><strong>{editQuantity}</strong><button onClick={() => setEditQuantity((current) => Math.min(selectedProduct.quantity, current + 1))}><Plus size={18} /></button></div></label><label>Selling price per unit<div className="money-input"><span>$</span><input type="number" min="0" step="0.01" value={editPrice} onChange={(event) => setEditPrice(Number(event.target.value))} /></div></label></div><div className="line-total"><span>Customer line total</span><strong>{money(editQuantity * editPrice)}</strong></div><button className="button dark full-width" onClick={saveBasketLine}>{basket.some((line) => line.productId === selectedProduct.id) ? "Update item" : "Add to delivery"}<ArrowRight size={18} /></button></div></div>}
+      {selectedProduct && <div className="modal-backdrop" onMouseDown={() => setSelectedProduct(null)}><div className="modal-sheet item-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">SCANNED ITEM</span><h2>{selectedProduct.name}</h2><p>{selectedProduct.sku} · {selectedProduct.quantity} available in vehicle</p></div><button className="icon-button" onClick={() => setSelectedProduct(null)}><X size={19} /></button></div><div className="scanned-details"><div><span>ITEM DESCRIPTION</span><strong>{selectedProduct.name}</strong></div><div><span>BARCODE{selectedProduct.barcodes.length === 1 ? "" : "S"}</span><strong>{selectedProduct.barcodes.join(" · ")}</strong></div><div><span>COST</span><strong>{money(selectedProduct.cost)}</strong></div><div><span>SELLING PRICE</span><strong>{money(selectedProduct.price)}</strong></div></div><div className="edit-fields"><label>Quantity to deliver<div className="stepper"><button onClick={() => setEditQuantity((current) => Math.max(1, current - 1))}><Minus size={18} /></button><strong>{editQuantity}</strong><button onClick={() => setEditQuantity((current) => Math.min(selectedProduct.quantity, current + 1))}><Plus size={18} /></button></div></label><label>Selling price per unit<div className="money-input"><span>QAR</span><input type="number" min="0" step="0.01" value={editPrice} onChange={(event) => setEditPrice(Number(event.target.value))} /></div></label></div><div className="line-total"><span>Customer line total</span><strong>{money(editQuantity * editPrice)}</strong></div><button className="button dark full-width" onClick={saveBasketLine}>{basket.some((line) => line.productId === selectedProduct.id) ? "Update item" : "Add to delivery"}<ArrowRight size={18} /></button></div></div>}
 
       {showBasket && <div className="modal-backdrop" onMouseDown={() => setShowBasket(false)}><div className="modal-sheet basket-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">CUSTOMER SUMMARY</span><h2>Ready to hand over</h2><p>Review before stock is deducted.</p></div><button className="icon-button" onClick={() => setShowBasket(false)}><X size={19} /></button></div><div className="basket-detail-list">{basket.map((line) => { const product = products.find((entry) => entry.id === line.productId)!; return <div className="basket-detail-line" key={line.productId}><div><strong>{product.name}</strong><span>{line.quantity} × {money(line.price)}</span></div><strong>{money(line.quantity * line.price)}</strong></div>; })}</div><div className="summary-total"><span>Total to collect</span><strong>{money(basketTotal)}</strong></div><div className="customer-fields"><input value={customer} onChange={(event) => setCustomer(event.target.value)} placeholder="Customer / shop name (optional)" /><input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Payment note (optional)" /></div><button className="button primary full-width" onClick={completeDelivery}><PackageCheck size={18} /> Complete delivery</button><button className="button subtle full-width" onClick={() => setShowBasket(false)}>Keep editing</button></div></div>}
 
-      {showLoad && <div className="modal-backdrop" onMouseDown={() => setShowLoad(false)}><div className="modal-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">STOCK LOADING</span><h2>Load vehicle item</h2><p>Register all barcodes that can identify this item.</p></div><button className="icon-button" onClick={() => setShowLoad(false)}><X size={19} /></button></div><div className="load-form"><label>Item name<input value={newProduct.name} onChange={(event) => setNewProduct({ ...newProduct, name: event.target.value })} placeholder="e.g. Mineral water 500ml" /></label><label>Barcode numbers<input value={newProduct.barcodes} onChange={(event) => setNewProduct({ ...newProduct, barcodes: event.target.value })} placeholder="Separate multiple barcodes with commas" /></label><div className="form-grid"><label>Starting quantity<input type="number" min="1" value={newProduct.quantity} onChange={(event) => setNewProduct({ ...newProduct, quantity: event.target.value })} placeholder="0" /></label><label>Default price<input type="number" min="0" step="0.01" value={newProduct.price} onChange={(event) => setNewProduct({ ...newProduct, price: event.target.value })} placeholder="0.00" /></label></div><label>Category<input value={newProduct.category} onChange={(event) => setNewProduct({ ...newProduct, category: event.target.value })} placeholder="General" /></label></div><button className="button dark full-width" onClick={loadStock}><Boxes size={18} /> Add to vehicle stock</button></div></div>}
+      {showLoad && <div className="modal-backdrop" onMouseDown={() => setShowLoad(false)}><div className="modal-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">STOCK LOADING</span><h2>Load vehicle item</h2><p>Register all barcodes that can identify this item.</p></div><button className="icon-button" onClick={() => setShowLoad(false)}><X size={19} /></button></div><div className="load-form"><label>Item name<input value={newProduct.name} onChange={(event) => setNewProduct({ ...newProduct, name: event.target.value })} placeholder="e.g. Mineral water 500ml" /></label><label>Barcode numbers<input value={newProduct.barcodes} onChange={(event) => setNewProduct({ ...newProduct, barcodes: event.target.value })} placeholder="Separate multiple barcodes with commas" /></label><div className="form-grid"><label>Starting quantity<input type="number" min="1" value={newProduct.quantity} onChange={(event) => setNewProduct({ ...newProduct, quantity: event.target.value })} placeholder="0" /></label><label>Cost per unit<input type="number" min="0" step="0.01" value={newProduct.cost} onChange={(event) => setNewProduct({ ...newProduct, cost: event.target.value })} placeholder="0.00" /></label><label>Selling price<input type="number" min="0" step="0.01" value={newProduct.price} onChange={(event) => setNewProduct({ ...newProduct, price: event.target.value })} placeholder="0.00" /></label></div><label>Category<input value={newProduct.category} onChange={(event) => setNewProduct({ ...newProduct, category: event.target.value })} placeholder="General" /></label></div><button className="button dark full-width" onClick={loadStock}><Boxes size={18} /> Add to vehicle stock</button></div></div>}
+
+      {showBulkLoad && <div className="modal-backdrop" onMouseDown={() => setShowBulkLoad(false)}><div className="modal-sheet bulk-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">BULK STOCK LOADING</span><h2>Import from CSV</h2><p>Load many vehicle items in one go. Prices are in QAR.</p></div><button className="icon-button" onClick={() => setShowBulkLoad(false)}><X size={19} /></button></div><div className="csv-instructions"><div className="csv-file-icon"><Barcode size={22} /></div><div><strong>Use the Nasroute format</strong><span>barcode, item description, load van qty, cost, selling price</span></div></div><div className="bulk-actions"><button className="button subtle" onClick={downloadCsvTemplate}><Download size={16} /> Download template</button><button className="button primary" onClick={() => csvInputRef.current?.click()}><Upload size={16} /> Choose CSV file</button><input ref={csvInputRef} className="visually-hidden" type="file" accept=".csv,text/csv" onChange={(event) => { const file = event.target.files?.[0]; if (file) previewCsv(file); event.target.value = ""; }} /></div>{bulkError && <div className="csv-error"><CircleAlert size={17} /> {bulkError}</div>}{bulkPreview.length > 0 && <div className="csv-preview"><div className="csv-preview-heading"><strong>{bulkPreview.length} items ready to import</strong><span>Review loaded details</span></div>{bulkPreview.slice(0, 5).map((product) => <div className="csv-preview-row" key={product.id}><div><strong>{product.name}</strong><span>{product.barcodes.join(" · ")}</span></div><span>{product.quantity} units</span><span>{money(product.cost)} / {money(product.price)}</span></div>)}{bulkPreview.length > 5 && <div className="csv-more">+ {bulkPreview.length - 5} more items</div>}</div>}<button className="button dark full-width" disabled={!bulkPreview.length} onClick={importCsvItems}><Boxes size={18} /> Import {bulkPreview.length || "items"} to vehicle</button></div></div>}
 
       {toast && <div className="toast"><Check size={17} /> {toast}</div>}
     </div>
