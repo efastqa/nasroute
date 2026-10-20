@@ -164,8 +164,8 @@ h2 { margin-top: 5px; font-size: 22px; letter-spacing: -.04em; line-height: 1; f
 .search-results { display: flex; flex-direction: column; gap: 7px; }
 .search-result { display: flex; align-items: center; gap: 10px; padding: 10px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
 .search-result > div:nth-child(2) { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.search-result strong { font-size: 12px; }
-.search-result span { color: var(--muted); font-size: 10px; }
+.search-result strong { font-size: 15px; letter-spacing: -.02em; }
+.search-result span { color: var(--ink-soft); font-size: 13px; font-weight: 650; line-height: 1.25; }
 .search-result > svg { margin-left: auto; color: var(--muted); }
 .section-heading.compact { margin-top: 6px; }
 .empty-basket { min-height: 69px; border: 1px dashed #cec9c0; background: transparent; }
@@ -206,11 +206,11 @@ h2 { margin-top: 5px; font-size: 22px; letter-spacing: -.04em; line-height: 1; f
 .sheet-handle { width: 39px; height: 4px; border-radius: 4px; margin: 0 auto 18px; background: #d5d0c8; }
 .modal-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; }
 .modal-heading h2 { margin-top: 7px; font-size: 25px; }
-.modal-heading p { margin-top: 7px; color: var(--muted); font-size: 12px; }
+.modal-heading p { margin-top: 7px; color: var(--ink-soft); font-size: 15px; font-weight: 650; line-height: 1.35; }
 .scanned-details { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 8px; margin-top: 20px; padding: 12px; border-radius: 12px; background: var(--surface-warm); }
 .scanned-details div { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .scanned-details span { color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .08em; }
-.scanned-details strong { overflow: hidden; color: var(--ink); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.scanned-details strong { overflow: hidden; color: var(--ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .edit-fields, .load-form, .customer-fields { display: flex; flex-direction: column; gap: 14px; margin-top: 23px; }
 .edit-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .edit-fields label, .load-form label { display: flex; flex-direction: column; gap: 7px; font-size: 11px; color: var(--ink-soft); font-weight: 700; }
