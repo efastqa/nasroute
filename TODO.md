@@ -21,3 +21,8 @@
 - [x] Completing a delivery automatically deducts delivered quantities from vehicle stock.
 - [x] Delivery records include date, delivered items, quantities, prices, totals, and transaction details.
 - [x] The driver can review delivery history after completing a delivery.
+
+## Shared phone and PC operations
+- [x] Vehicle stock and delivery history are stored in a shared managed database snapshot so PC updates and phone deliveries use the same data.
+- [x] The phone and PC refresh shared stock automatically every five seconds and show live sync status in the header.
+- [x] Nasroute can be installed to the driver's phone home screen as a standalone PWA with an Install app action and browser fallback instructions.

@@ -1,0 +1,13 @@
+{
+  "name": "Nasroute Vansale Driver",
+  "short_name": "Nasroute",
+  "description": "Shared vehicle stock and delivery scanner for Vansale drivers.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f1eb",
+  "theme_color": "#17252d",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/nasroute-logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

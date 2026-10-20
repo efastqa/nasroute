@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { trpc } from "@/lib/trpc";
 
 type View = "home" | "scan" | "stock" | "history";
 
@@ -153,6 +154,7 @@ const parseCsv = (text: string) => {
 };
 const normalizeHeader = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
 const csvTemplate = "barcode,item description,load van qty,cost,selling price\n6291003009999,Sample item,24,3.50,5.00\n";
+type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
 export default function Home() {
   const [view, setView] = useState<View>("home");
@@ -174,10 +176,37 @@ export default function Home() {
   const [customer, setCustomer] = useState("");
   const [note, setNote] = useState("");
   const [toast, setToast] = useState("");
+  const [cloudHydrated, setCloudHydrated] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [newProduct, setNewProduct] = useState({ name: "", barcodes: "", quantity: "", cost: "", price: "", category: "General" });
   const csvInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const cloudState = trpc.nasroute.getState.useQuery(undefined, { refetchInterval: 5000, refetchIntervalInBackground: true });
+  const saveCloudState = trpc.nasroute.saveState.useMutation();
+
+  useEffect(() => {
+    const handleInstall = (event: Event) => { event.preventDefault(); setInstallPrompt(event as InstallPromptEvent); };
+    window.addEventListener("beforeinstallprompt", handleInstall);
+    return () => window.removeEventListener("beforeinstallprompt", handleInstall);
+  }, []);
+
+  useEffect(() => {
+    if (cloudHydrated || (!cloudState.data && !cloudState.isError)) return;
+    if (cloudState.data?.exists) {
+      setProducts(cloudState.data.products as Product[]);
+      setDeliveries(cloudState.data.deliveries as Delivery[]);
+    } else if (cloudState.data && !cloudState.data.exists) {
+      saveCloudState.mutate({ products, deliveries });
+    }
+    setCloudHydrated(true);
+  }, [cloudHydrated, cloudState.data, cloudState.isError]);
+
+  useEffect(() => {
+    if (!cloudHydrated) return;
+    const timer = window.setTimeout(() => saveCloudState.mutate({ products, deliveries }), 700);
+    return () => window.clearTimeout(timer);
+  }, [products, deliveries, cloudHydrated]);
 
   useEffect(() => {
     window.localStorage.setItem("nasroute-products", JSON.stringify(products));
@@ -400,6 +429,16 @@ export default function Home() {
     URL.revokeObjectURL(url);
   }
 
+  async function installApp() {
+    if (!installPrompt) {
+      setToast("On iPhone use Share → Add to Home Screen. On Android use the browser menu → Install app.");
+      return;
+    }
+    await installPrompt.prompt();
+    await installPrompt.userChoice;
+    setInstallPrompt(null);
+  }
+
   function loadStock() {
     const name = newProduct.name.trim();
     const quantity = Math.floor(Number(newProduct.quantity));
@@ -436,7 +475,7 @@ export default function Home() {
             <div className="brand-caption">VANSALE / DRIVER 01</div>
           </div>
         </div>
-        <button className="icon-button ghost" aria-label="Settings"><Settings2 size={19} /></button>
+        <div className="topbar-actions"><div className={`sync-pill ${cloudState.isError ? "offline" : ""}`}><span /> {cloudState.isError ? "OFFLINE" : saveCloudState.isPending || cloudState.isFetching ? "SYNCING" : "LIVE SYNC"}</div><button className="install-button" onClick={installApp}><Download size={15} /> Install app</button><button className="icon-button ghost" aria-label="Settings"><Settings2 size={19} /></button></div>
       </header>
 
       <main className="app-main">

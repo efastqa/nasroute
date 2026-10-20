@@ -6,6 +6,8 @@ Nasroute is a mobile-first, offline-friendly delivery companion for one Vansale 
 ## Implementation approach
 - React + TypeScript single-page app inside the initialized web-db-user project.
 - Browser-local persistence (`localStorage`) for the first usable version so stock and delivery history survive refreshes and remain available in poor connectivity; the initialized server/database foundation is retained for a future authenticated sync layer.
+- A shared managed database snapshot now synchronizes the one vehicle's products and delivery history between PC stock updates and the driver's phone; both clients poll every five seconds and retain local data as an offline fallback.
+- The app is installable as a PWA from the phone browser, with a standalone manifest, service worker, and in-app Install app action.
 - Product records support one or more barcodes, starting quantity, default price, and a live remaining quantity.
 - Product records also retain unit cost, and vehicle stock can be loaded in bulk from a CSV with `barcode`, `item description`, `load van qty`, `cost`, and `selling price` columns.
 - Barcode flow uses the browser camera when `BarcodeDetector` and camera permissions are available, with manual barcode entry and item search as reliable fallbacks.

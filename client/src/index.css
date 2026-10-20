@@ -47,6 +47,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(255,107,53,.
 
 .nasroute-shell { min-height: 100vh; padding-bottom: 98px; }
 .topbar { width: min(100%, 980px); margin: 0 auto; height: 76px; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; }
+.topbar-actions { display: flex; align-items: center; gap: 6px; }
+.sync-pill { display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border-radius: 8px; color: var(--mint-strong); background: var(--mint); font-size: 9px; font-weight: 800; letter-spacing: .08em; }
+.sync-pill span { width: 6px; height: 6px; border-radius: 50%; background: var(--mint-strong); }
+.sync-pill.offline { color: var(--warning); background: #f9eadb; }
+.sync-pill.offline span { background: var(--warning); }
+.install-button { display: inline-flex; align-items: center; gap: 5px; min-height: 31px; padding: 0 9px; border-radius: 9px; color: var(--signal-dark); background: var(--signal-pale); font-size: 10px; font-weight: 750; }
 .brand-lockup { display: flex; align-items: center; gap: 11px; }
 .brand-mark { width: 34px; height: 34px; border-radius: 10px; background: var(--ink); display: flex; align-items: center; justify-content: center; gap: 3px; transform: rotate(-8deg); }
 .brand-mark span { display: block; width: 4px; height: 18px; border-radius: 5px; background: var(--signal); transform: skew(-20deg); }
@@ -258,6 +264,8 @@ h2 { margin-top: 5px; font-size: 22px; letter-spacing: -.04em; line-height: 1; f
 
 @media (max-width: 450px) {
   .topbar { padding: 0 17px; }
+  .sync-pill { display: none; }
+  .install-button { padding: 0 7px; font-size: 9px; }
   .app-main { padding: 21px 17px 0; }
   .metric-card { padding: 12px; }
   .metric-card strong { font-size: 21px; }

@@ -25,4 +25,13 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+/** Shared single-vehicle snapshot for phone and PC synchronization. */
+export const nasrouteState = mysqlTable("nasrouteState", {
+  id: int("id").primaryKey(),
+  products: text("products").notNull(),
+  deliveries: text("deliveries").notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type NasrouteState = typeof nasrouteState.$inferSelect;
+export type InsertNasrouteState = typeof nasrouteState.$inferInsert;
