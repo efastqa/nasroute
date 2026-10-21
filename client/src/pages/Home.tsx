@@ -221,6 +221,7 @@ export default function Home() {
 
   const todayDeliveries = deliveries.filter((delivery) => new Date(delivery.createdAt).toDateString() === new Date().toDateString());
   const totalUnits = products.reduce((sum, product) => sum + product.quantity, 0);
+  const costValue = products.reduce((sum, product) => sum + product.quantity * product.cost, 0);
   const stockValue = products.reduce((sum, product) => sum + product.quantity * product.price, 0);
   const basketTotal = basket.reduce((sum, line) => sum + line.quantity * line.price, 0);
   const basketUnits = basket.reduce((sum, line) => sum + line.quantity, 0);
@@ -525,7 +526,7 @@ export default function Home() {
         {view === "stock" && (
           <section className="view-stack">
             <div className="page-heading-row"><div><span className="eyebrow">VEHICLE INVENTORY</span><h1>Loaded stock</h1></div><div className="stock-actions"><button className="button subtle compact-button" onClick={clearStock} disabled={!products.length}>Clear stock</button><button className="button subtle compact-button" onClick={() => setShowBulkLoad(true)}><Upload size={16} /> Bulk CSV</button><button className="button primary compact-button" onClick={() => setShowLoad(true)}><Plus size={17} /> Load item</button></div></div>
-            <div className="inventory-summary"><div><span>ITEM TYPES</span><strong>{products.length}</strong></div><div><span>UNITS ON BOARD</span><strong>{totalUnits}</strong></div><div><span>STOCK VALUE</span><strong>{money(stockValue)}</strong></div></div>
+            <div className="inventory-summary"><div><span>ITEM TYPES</span><strong>{products.length}</strong></div><div><span>UNITS ON BOARD</span><strong>{totalUnits}</strong></div><div><span>COST VALUE</span><strong>{money(costValue)}</strong></div><div><span>STOCK VALUE</span><strong>{money(stockValue)}</strong></div></div>
             <div className="stock-list">{products.map((product) => <div className="stock-card" key={product.id}><div className="stock-card-top"><div className="product-avatar"><Barcode size={19} /></div><div className="watch-copy"><strong>{product.name}</strong><span>{product.sku} · {product.category}</span></div><span className={`stock-badge ${product.quantity <= 10 ? "warning" : "good"}`}>{product.quantity <= 10 ? "LOW" : "READY"}</span></div><div className="stock-card-bottom"><div><span>AVAILABLE</span><strong>{product.quantity}</strong><small>units</small></div><div><span>COST</span><strong>{money(product.cost)}</strong><small>per unit</small></div><div><span>SELLING PRICE</span><strong>{money(product.price)}</strong><small>per unit</small></div><div><span>BARCODES</span><strong>{product.barcodes.length}</strong><small>registered</small></div></div><div className="stock-card-actions"><button className="button subtle compact-button" onClick={() => startEdit(product)}><Pencil size={14} /> Edit item</button><button className="button danger compact-button" onClick={() => deleteProduct(product)}>Delete</button></div></div>)}</div>
           </section>
         )}
