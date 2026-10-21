@@ -124,6 +124,8 @@ export default function Home() {
   const csvInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const scannerControlsRef = useRef<{ stop: () => void } | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const lastScannedRef = useRef({ value: "", at: 0 });
   const cloudState = trpc.nasroute.getState.useQuery(undefined, { refetchInterval: 5000, refetchIntervalInBackground: true });
   const saveCloudState = trpc.nasroute.saveState.useMutation();
 
@@ -198,6 +200,10 @@ export default function Home() {
           if (cancelled || !result) return;
           const value = result.getText();
           if (!value) return;
+          const now = Date.now();
+          if (lastScannedRef.current.value === value && now - lastScannedRef.current.at < 1500) return;
+          lastScannedRef.current = { value, at: now };
+          signalScanSuccess();
           setBarcode(value);
           handleBarcode(value);
         });
@@ -234,6 +240,30 @@ export default function Home() {
   function openScan() {
     setView("scan");
     setScanMessage("Point the camera at a product barcode, or enter it below.");
+  }
+
+  function signalScanSuccess() {
+    if ("vibrate" in navigator) navigator.vibrate([70, 40, 70]);
+    try {
+      const AudioContextClass = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioContextClass) return;
+      const context = audioContextRef.current ?? new AudioContextClass();
+      audioContextRef.current = context;
+      void context.resume();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(880, context.currentTime);
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.16, context.currentTime + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.14);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.15);
+    } catch {
+      // Scanning still works when a browser blocks vibration or sound.
+    }
   }
 
   function handleBarcode(rawBarcode: string) {

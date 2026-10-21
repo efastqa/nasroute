@@ -12,6 +12,7 @@ Nasroute is a mobile-first, offline-friendly delivery companion for one Vansale 
 - Product records also retain unit cost, and vehicle stock can be loaded in bulk from a CSV with `item code`, `barcode`, `item description`, `load van qty`, `cost`, and `selling price` columns.
 - Barcode flow uses the ZXing browser decoder for wider phone/browser support, with explicit HTTPS and permission guidance plus manual barcode entry and item search fallbacks.
 - Camera capture requests the rear lens at a higher resolution, prefers continuous autofocus, and uses a larger unmirrored scan guide for steadier driver handling.
+- A successful decoded barcode triggers a short vibration and confirmation beep where the phone/browser permits it, with duplicate-read suppression.
 - The scan result shows the full imported item detail set: barcode(s), description, available vehicle quantity, cost, and selling price.
 - A delivery basket allows multiple scanned items, editable quantity and price, running total, stock guardrails, and a final customer summary before stock is deducted.
 - Delivery history includes a print-friendly report view with a `Print / Save PDF` action for office printing.
