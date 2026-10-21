@@ -98,7 +98,7 @@ const csvTemplate = "item code,barcode,item description,load van qty,cost,sellin
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
 export default function Home() {
-  const [view, setView] = useState<View>("home");
+  const [view, setView] = useState<View>("scan");
   const [products, setProducts] = useState<Product[]>(() => readLocal<Product[]>("nasroute-products", seedProducts).map((product) => ({ ...product, cost: Number(product.cost ?? product.price ?? 0) })));
   const [deliveries, setDeliveries] = useState<Delivery[]>(() => readLocal("nasroute-deliveries", seedDeliveries));
   const [basket, setBasket] = useState<BasketLine[]>([]);
