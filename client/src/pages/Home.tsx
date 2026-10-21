@@ -11,6 +11,7 @@ import {
   Minus,
   PackageCheck,
   Plus,
+  Printer,
   Search,
   ScanLine,
   Settings2,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { BrowserMultiFormatReader } from "@zxing/browser";
 
 type View = "home" | "scan" | "stock" | "history";
 
@@ -51,70 +53,8 @@ type Delivery = {
   total: number;
 };
 
-const seedProducts: Product[] = [
-  {
-    id: "sparkling-water",
-    name: "Sparkling Water 330ml",
-    sku: "BEV-001",
-    category: "Drinks",
-    barcodes: ["6291003001012", "6291003001013"],
-    quantity: 48,
-    cost: 0.85,
-    price: 1.5,
-  },
-  {
-    id: "orange-juice",
-    name: "Orange Juice 1L",
-    sku: "BEV-014",
-    category: "Drinks",
-    barcodes: ["6291003001449"],
-    quantity: 22,
-    cost: 5.5,
-    price: 8.75,
-  },
-  {
-    id: "classic-chips",
-    name: "Classic Salted Chips",
-    sku: "SNK-003",
-    category: "Snacks",
-    barcodes: ["6291003002316", "6291003002317"],
-    quantity: 16,
-    cost: 2.65,
-    price: 4.25,
-  },
-  {
-    id: "tissue-box",
-    name: "Soft Touch Tissue Box",
-    sku: "HOM-008",
-    category: "Home",
-    barcodes: ["6291003008127"],
-    quantity: 9,
-    cost: 4.1,
-    price: 6.5,
-  },
-];
-
-const seedDeliveries: Delivery[] = [
-  {
-    id: "NS-1048",
-    createdAt: new Date(Date.now() - 1000 * 60 * 42).toISOString(),
-    customer: "Al Noor Market",
-    note: "Paid on delivery",
-    items: [
-      { productId: "sparkling-water", name: "Sparkling Water 330ml", quantity: 6, price: 1.5, lineTotal: 9 },
-      { productId: "classic-chips", name: "Classic Salted Chips", quantity: 4, price: 4.25, lineTotal: 17 },
-    ],
-    total: 26,
-  },
-  {
-    id: "NS-1047",
-    createdAt: new Date(Date.now() - 1000 * 60 * 145).toISOString(),
-    customer: "Green Basket",
-    note: "Cash",
-    items: [{ productId: "orange-juice", name: "Orange Juice 1L", quantity: 3, price: 8.75, lineTotal: 26.25 }],
-    total: 26.25,
-  },
-];
+const seedProducts: Product[] = [];
+const seedDeliveries: Delivery[] = [];
 
 const money = (value: number) => `QAR ${value.toFixed(2)}`;
 const dateLabel = (date: string) =>
@@ -153,7 +93,7 @@ const parseCsv = (text: string) => {
   return rows;
 };
 const normalizeHeader = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
-const csvTemplate = "barcode,item description,load van qty,cost,selling price\n6291003009999,Sample item,24,3.50,5.00\n";
+const csvTemplate = "item code,barcode,item description,load van qty,cost,selling price\nITEM-001,6291003009999,Sample item,24,3.50,5.00\n";
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
 export default function Home() {
@@ -181,7 +121,7 @@ export default function Home() {
   const [newProduct, setNewProduct] = useState({ name: "", barcodes: "", quantity: "", cost: "", price: "", category: "General" });
   const csvInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const scannerControlsRef = useRef<{ stop: () => void } | null>(null);
   const cloudState = trpc.nasroute.getState.useQuery(undefined, { refetchInterval: 5000, refetchIntervalInBackground: true });
   const saveCloudState = trpc.nasroute.saveState.useMutation();
 
@@ -224,54 +164,42 @@ export default function Home() {
 
   useEffect(() => {
     if (!showCamera) {
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
+      scannerControlsRef.current?.stop();
+      scannerControlsRef.current = null;
       return;
     }
 
     let cancelled = false;
     const start = async () => {
-      const Detector = (window as Window & { BarcodeDetector?: new (options?: { formats: string[] }) => { detect: (video: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> } }).BarcodeDetector;
-      if (!Detector) {
-        setScanMessage("Camera scanning is not supported here yet. Enter the barcode manually instead.");
+      if (!window.isSecureContext && window.location.hostname !== "localhost") {
+        setScanMessage("Camera access needs a secure HTTPS connection. Type the barcode below if needed.");
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia || !videoRef.current) {
+        setScanMessage("This browser cannot access the camera. Type or search for the barcode below.");
         return;
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
-        if (cancelled) {
-          stream.getTracks().forEach((track) => track.stop());
-          return;
-        }
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-        }
-        const detector = new Detector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] });
-        const tick = async () => {
-          if (cancelled || !videoRef.current) return;
-          try {
-            const codes = await detector.detect(videoRef.current);
-            if (codes[0]?.rawValue) {
-              setBarcode(codes[0].rawValue);
-              handleBarcode(codes[0].rawValue);
-              return;
-            }
-          } catch {
-            // Keep the camera active and let the manual fallback remain available.
-          }
-          window.requestAnimationFrame(tick);
-        };
-        window.requestAnimationFrame(tick);
+        setScanMessage("Starting camera… allow camera permission, then hold the barcode inside the orange frame.");
+        const reader = new BrowserMultiFormatReader();
+        const controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, (result) => {
+          if (cancelled || !result) return;
+          const value = result.getText();
+          if (!value) return;
+          setBarcode(value);
+          handleBarcode(value);
+        });
+        if (cancelled) controls.stop();
+        else scannerControlsRef.current = controls;
       } catch {
-        setScanMessage("Camera permission was not available. You can still type or search for the product.");
+        setScanMessage("Camera permission was blocked or unavailable. Allow camera access in browser settings, then try again.");
       }
     };
     void start();
     return () => {
       cancelled = true;
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
+      scannerControlsRef.current?.stop();
+      scannerControlsRef.current = null;
     };
   }, [showCamera]);
 
@@ -380,13 +308,14 @@ export default function Home() {
       if (rows.length < 2) { setBulkError("The CSV needs a header row and at least one item row."); return; }
       const headers = rows[0].map(normalizeHeader);
       const indexOf = (...names: string[]) => headers.findIndex((header) => names.includes(header));
+      const codeIndex = indexOf("itemcode", "productcode", "sku", "code");
       const barcodeIndex = indexOf("barcode", "barcodes", "itembarcode");
       const descriptionIndex = indexOf("itemdescription", "description", "itemname", "name");
       const quantityIndex = indexOf("loadvanqty", "vanqty", "quantity", "qty");
       const costIndex = indexOf("cost", "costprice", "unitcost");
       const priceIndex = indexOf("sellingprice", "price", "saleprice");
-      if ([barcodeIndex, descriptionIndex, quantityIndex, costIndex, priceIndex].some((index) => index < 0)) {
-        setBulkError("Required columns: barcode, item description, load van qty, cost, selling price.");
+      if ([codeIndex, barcodeIndex, descriptionIndex, quantityIndex, costIndex, priceIndex].some((index) => index < 0)) {
+        setBulkError("Required columns: item code, barcode, item description, load van qty, cost, selling price.");
         return;
       }
       const parsed: Product[] = [];
@@ -394,16 +323,17 @@ export default function Home() {
       rows.slice(1).forEach((row, rowNumber) => {
         if (parseError) return;
         const barcodes = csvCell(row[barcodeIndex] ?? "").split(/[|;]/).map((code) => code.trim()).filter(Boolean);
+        const itemCode = csvCell(row[codeIndex] ?? "");
         const name = csvCell(row[descriptionIndex] ?? "");
         const quantity = Math.floor(Number(csvCell(row[quantityIndex] ?? "")));
         const cost = Number(csvCell(row[costIndex] ?? ""));
         const price = Number(csvCell(row[priceIndex] ?? ""));
         if (!name && !barcodes.length && !row.some((value) => value.trim())) return;
-        if (!name || !barcodes.length || !Number.isFinite(quantity) || quantity < 0 || !Number.isFinite(cost) || cost < 0 || !Number.isFinite(price) || price < 0) {
-          parseError = `Row ${rowNumber + 1} is missing a valid description, barcode, quantity, cost, or selling price.`;
+        if (!itemCode || !name || !barcodes.length || !Number.isFinite(quantity) || quantity < 0 || !Number.isFinite(cost) || cost < 0 || !Number.isFinite(price) || price < 0) {
+          parseError = `Row ${rowNumber + 1} is missing a valid item code, description, barcode, quantity, cost, or selling price.`;
           return;
         }
-        parsed.push({ id: `csv-${Date.now()}-${rowNumber}`, name, sku: `CSV-${rowNumber}`, category: "Imported", barcodes, quantity, cost, price });
+        parsed.push({ id: `csv-${Date.now()}-${rowNumber}`, name, sku: itemCode, category: "Imported", barcodes, quantity, cost, price });
       });
       if (parseError) { setBulkError(parseError); return; }
       if (!parsed.length) { setBulkError("No valid item rows were found in this CSV."); return; }
@@ -437,6 +367,10 @@ export default function Home() {
     await installPrompt.prompt();
     await installPrompt.userChoice;
     setInstallPrompt(null);
+  }
+
+  function printHistory() {
+    window.print();
   }
 
   function loadStock() {
@@ -548,8 +482,8 @@ export default function Home() {
         )}
 
         {view === "history" && (
-          <section className="view-stack">
-            <div className="page-heading-row"><div><span className="eyebrow">TRANSACTION LOG</span><h1>Delivery history</h1></div><div className="history-total"><strong>{money(deliveries.reduce((sum, delivery) => sum + delivery.total, 0))}</strong><span>all recorded drops</span></div></div>
+          <section className="view-stack history-page">
+            <div className="page-heading-row"><div><span className="eyebrow">TRANSACTION LOG</span><h1>Delivery history</h1></div><div className="history-heading-actions"><div className="history-total"><strong>{money(deliveries.reduce((sum, delivery) => sum + delivery.total, 0))}</strong><span>all recorded drops</span></div><button className="button subtle compact-button" onClick={printHistory}><Printer size={16} /> Print / Save PDF</button></div></div>
             <div className="history-list">{deliveries.map((delivery) => <div className="history-card" key={delivery.id}><DeliveryRow delivery={delivery} /><div className="history-card-detail"><span>{delivery.items.map((item) => `${item.quantity} × ${item.name}`).join("  ·  ")}</span><strong>{delivery.note}</strong></div></div>)}{!deliveries.length && <div className="empty-state large"><History size={25} /> No deliveries recorded yet.</div>}</div>
           </section>
         )}
@@ -568,7 +502,7 @@ export default function Home() {
 
       {showLoad && <div className="modal-backdrop" onMouseDown={() => setShowLoad(false)}><div className="modal-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">STOCK LOADING</span><h2>Load vehicle item</h2><p>Register all barcodes that can identify this item.</p></div><button className="icon-button" onClick={() => setShowLoad(false)}><X size={19} /></button></div><div className="load-form"><label>Item name<input value={newProduct.name} onChange={(event) => setNewProduct({ ...newProduct, name: event.target.value })} placeholder="e.g. Mineral water 500ml" /></label><label>Barcode numbers<input value={newProduct.barcodes} onChange={(event) => setNewProduct({ ...newProduct, barcodes: event.target.value })} placeholder="Separate multiple barcodes with commas" /></label><div className="form-grid"><label>Starting quantity<input type="number" min="1" value={newProduct.quantity} onChange={(event) => setNewProduct({ ...newProduct, quantity: event.target.value })} placeholder="0" /></label><label>Cost per unit<input type="number" min="0" step="0.01" value={newProduct.cost} onChange={(event) => setNewProduct({ ...newProduct, cost: event.target.value })} placeholder="0.00" /></label><label>Selling price<input type="number" min="0" step="0.01" value={newProduct.price} onChange={(event) => setNewProduct({ ...newProduct, price: event.target.value })} placeholder="0.00" /></label></div><label>Category<input value={newProduct.category} onChange={(event) => setNewProduct({ ...newProduct, category: event.target.value })} placeholder="General" /></label></div><button className="button dark full-width" onClick={loadStock}><Boxes size={18} /> Add to vehicle stock</button></div></div>}
 
-      {showBulkLoad && <div className="modal-backdrop" onMouseDown={() => setShowBulkLoad(false)}><div className="modal-sheet bulk-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">BULK STOCK LOADING</span><h2>Import from CSV</h2><p>Load many vehicle items in one go. Prices are in QAR.</p></div><button className="icon-button" onClick={() => setShowBulkLoad(false)}><X size={19} /></button></div><div className="csv-instructions"><div className="csv-file-icon"><Barcode size={22} /></div><div><strong>Use the Nasroute format</strong><span>barcode, item description, load van qty, cost, selling price</span></div></div><div className="bulk-actions"><button className="button subtle" onClick={downloadCsvTemplate}><Download size={16} /> Download template</button><button className="button primary" onClick={() => csvInputRef.current?.click()}><Upload size={16} /> Choose CSV file</button><input ref={csvInputRef} className="visually-hidden" type="file" accept=".csv,text/csv" onChange={(event) => { const file = event.target.files?.[0]; if (file) previewCsv(file); event.target.value = ""; }} /></div>{bulkError && <div className="csv-error"><CircleAlert size={17} /> {bulkError}</div>}{bulkPreview.length > 0 && <div className="csv-preview"><div className="csv-preview-heading"><strong>{bulkPreview.length} items ready to import</strong><span>Review loaded details</span></div>{bulkPreview.slice(0, 5).map((product) => <div className="csv-preview-row" key={product.id}><div><strong>{product.name}</strong><span>{product.barcodes.join(" · ")}</span></div><span>{product.quantity} units</span><span>{money(product.cost)} / {money(product.price)}</span></div>)}{bulkPreview.length > 5 && <div className="csv-more">+ {bulkPreview.length - 5} more items</div>}</div>}<button className="button dark full-width" disabled={!bulkPreview.length} onClick={importCsvItems}><Boxes size={18} /> Import {bulkPreview.length || "items"} to vehicle</button></div></div>}
+      {showBulkLoad && <div className="modal-backdrop" onMouseDown={() => setShowBulkLoad(false)}><div className="modal-sheet bulk-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">BULK STOCK LOADING</span><h2>Import from CSV</h2><p>Load many vehicle items in one go. Prices are in QAR.</p></div><button className="icon-button" onClick={() => setShowBulkLoad(false)}><X size={19} /></button></div><div className="csv-instructions"><div className="csv-file-icon"><Barcode size={22} /></div><div><strong>Use the Nasroute format</strong><span>item code, barcode, item description, load van qty, cost, selling price</span></div></div><div className="bulk-actions"><button className="button subtle" onClick={downloadCsvTemplate}><Download size={16} /> Download template</button><button className="button primary" onClick={() => csvInputRef.current?.click()}><Upload size={16} /> Choose CSV file</button><input ref={csvInputRef} className="visually-hidden" type="file" accept=".csv,text/csv" onChange={(event) => { const file = event.target.files?.[0]; if (file) previewCsv(file); event.target.value = ""; }} /></div>{bulkError && <div className="csv-error"><CircleAlert size={17} /> {bulkError}</div>}{bulkPreview.length > 0 && <div className="csv-preview"><div className="csv-preview-heading"><strong>{bulkPreview.length} items ready to import</strong><span>Review loaded details</span></div>{bulkPreview.slice(0, 5).map((product) => <div className="csv-preview-row" key={product.id}><div><strong>{product.sku} · {product.name}</strong><span>{product.barcodes.join(" · ")}</span></div><span>{product.quantity} units</span><span>{money(product.cost)} / {money(product.price)}</span></div>)}{bulkPreview.length > 5 && <div className="csv-more">+ {bulkPreview.length - 5} more items</div>}</div>}<button className="button dark full-width" disabled={!bulkPreview.length} onClick={importCsvItems}><Boxes size={18} /> Import {bulkPreview.length || "items"} to vehicle</button></div></div>}
 
       {toast && <div className="toast"><Check size={17} /> {toast}</div>}
     </div>

@@ -4,11 +4,14 @@
 - [x] The driver can load multiple items for the one Vansale vehicle.
 - [x] Each item supports one or more barcodes, a starting quantity, and a price.
 - [x] The driver can bulk-load vehicle items from a CSV containing barcode, item description, load van qty, cost, and selling price.
+- [x] The CSV format includes an item code column that is retained and shown with the imported item.
 - [x] The CSV importer validates required columns and previews imported item details before adding them to vehicle stock.
 - [x] Loaded stock is visible in a clear stock overview with remaining quantities and stock values.
 
 ## Scan-first delivery entry
 - [x] During delivery, the driver can scan an item barcode from the phone camera.
+- [x] Camera scanning uses a cross-browser decoder rather than depending only on the optional native BarcodeDetector API.
+- [x] The scanner explains HTTPS and camera-permission problems and keeps manual barcode/search fallback available.
 - [x] After a scan, the app immediately shows the matching item, available vehicle stock, and current price.
 - [x] After a scan, the item details show the barcode, description, available quantity, cost, and selling price.
 - [x] Manual barcode entry and item search remain available when camera scanning is unavailable.
@@ -21,6 +24,10 @@
 - [x] Completing a delivery automatically deducts delivered quantities from vehicle stock.
 - [x] Delivery records include date, delivered items, quantities, prices, totals, and transaction details.
 - [x] The driver can review delivery history after completing a delivery.
+- [x] Delivery history has a print-friendly `Print / Save PDF` action so the driver or office can save a PDF and print it.
+
+## Live inventory readiness
+- [x] Starter/demo items and demo delivery history are cleared from the shared vehicle snapshot so live stock can be uploaded from CSV.
 
 ## Shared phone and PC operations
 - [x] Vehicle stock and delivery history are stored in a shared managed database snapshot so PC updates and phone deliveries use the same data.
