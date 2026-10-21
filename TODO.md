@@ -11,6 +11,7 @@
 ## Scan-first delivery entry
 - [x] During delivery, the driver can scan an item barcode from the phone camera.
 - [x] Camera scanning uses a cross-browser decoder rather than depending only on the optional native BarcodeDetector API.
+- [x] Camera scanning requests the rear camera at a higher resolution with continuous-focus hints, a larger scan frame, and an unmirrored preview.
 - [x] The scanner explains HTTPS and camera-permission problems and keeps manual barcode/search fallback available.
 - [x] After a scan, the app immediately shows the matching item, available vehicle stock, and current price.
 - [x] After a scan, the item details show the barcode, description, available quantity, cost, and selling price.

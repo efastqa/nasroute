@@ -180,15 +180,29 @@ export default function Home() {
         return;
       }
       try {
-        setScanMessage("Starting camera… allow camera permission, then hold the barcode inside the orange frame.");
+        setScanMessage("Starting camera… allow permission, then hold the barcode steady inside the orange frame.");
         const reader = new BrowserMultiFormatReader();
-        const controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, (result) => {
+        const constraints: MediaStreamConstraints = {
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280, min: 640 },
+            height: { ideal: 720, min: 480 },
+            frameRate: { ideal: 30, max: 60 },
+            ...( { focusMode: "continuous" } as MediaTrackConstraints ),
+          },
+          audio: false,
+        };
+        const controls = await reader.decodeFromConstraints(constraints, videoRef.current, (result) => {
           if (cancelled || !result) return;
           const value = result.getText();
           if (!value) return;
           setBarcode(value);
           handleBarcode(value);
         });
+        const track = (videoRef.current.srcObject as MediaStream | null)?.getVideoTracks()[0];
+        if (track) {
+          await track.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] }).catch(() => undefined);
+        }
         if (cancelled) controls.stop();
         else scannerControlsRef.current = controls;
       } catch {
@@ -462,7 +476,7 @@ export default function Home() {
           <section className="view-stack scan-view">
             <div className="page-heading-row"><div><span className="eyebrow">DELIVERY MODE</span><h1>Scan an item</h1></div><div className="basket-indicator"><ShoppingBasket size={17} /><strong>{basketUnits}</strong></div></div>
             <div className="scan-panel">
-              {showCamera ? <div className="camera-frame"><video ref={videoRef} muted playsInline /><div className="scan-corners" /><button className="camera-close" onClick={() => setShowCamera(false)}><X size={17} /></button><div className="camera-label">LIVE CAMERA</div></div> : <div className="scan-placeholder"><div className="barcode-motif">{Array.from({ length: 13 }).map((_, index) => <i key={index} style={{ width: `${index % 3 === 0 ? 4 : 2}px` }} />)}</div><ScanLine size={36} /><strong>Ready when you are</strong><span>Use the camera or type a barcode below.</span></div>}
+              {showCamera ? <div className="camera-frame"><video ref={videoRef} muted autoPlay playsInline /><div className="scan-corners" /><div className="camera-guide">Move closer · keep barcode flat</div><button className="camera-close" onClick={() => setShowCamera(false)}><X size={17} /></button><div className="camera-label">REAR CAMERA · AUTOFOCUS</div></div> : <div className="scan-placeholder"><div className="barcode-motif">{Array.from({ length: 13 }).map((_, index) => <i key={index} style={{ width: `${index % 3 === 0 ? 4 : 2}px` }} />)}</div><ScanLine size={36} /><strong>Ready when you are</strong><span>Use the camera or type a barcode below.</span></div>}
               <div className="scan-panel-actions"><button className="button primary" onClick={() => setShowCamera((current) => !current)}><ScanLine size={17} /> {showCamera ? "Stop camera" : "Use camera"}</button><span className="scan-status">{scanMessage}</span></div>
             </div>
             <div className="barcode-entry"><div className="input-with-icon"><Barcode size={18} /><input value={barcode} onChange={(event) => setBarcode(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") handleBarcode(barcode); }} placeholder="Enter barcode number" inputMode="numeric" /><button onClick={() => handleBarcode(barcode)} aria-label="Find barcode"><ArrowRight size={18} /></button></div><div className="or-divider"><span>or find by name</span></div><div className="input-with-icon"><Search size={18} /><input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search loaded products" /></div></div>
