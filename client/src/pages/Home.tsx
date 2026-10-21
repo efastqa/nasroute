@@ -10,6 +10,7 @@ import {
   History,
   Minus,
   PackageCheck,
+  Pencil,
   Plus,
   Printer,
   Search,
@@ -109,6 +110,7 @@ export default function Home() {
   const [editPrice, setEditPrice] = useState(0);
   const [showBasket, setShowBasket] = useState(false);
   const [showLoad, setShowLoad] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [showBulkLoad, setShowBulkLoad] = useState(false);
   const [bulkPreview, setBulkPreview] = useState<Product[]>([]);
   const [bulkError, setBulkError] = useState("");
@@ -413,6 +415,39 @@ export default function Home() {
     setToast(`${name} loaded into the vehicle.`);
   }
 
+  function startEdit(product: Product) {
+    setEditingProduct(product);
+  }
+
+  function saveEditedProduct(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const productToSave = editingProduct;
+    if (!productToSave) return;
+    if (!productToSave.name.trim() || !productToSave.sku.trim() || !productToSave.barcodes.length || productToSave.quantity < 0 || productToSave.cost < 0 || productToSave.price < 0) {
+      setToast("Complete the item code, description, barcode, quantity, cost, and selling price.");
+      return;
+    }
+    const normalizedProduct = { ...productToSave, name: productToSave.name.trim(), sku: productToSave.sku.trim(), barcodes: productToSave.barcodes.map((code) => code.trim()).filter(Boolean) };
+    setProducts((current) => current.map((product) => product.id === normalizedProduct.id ? normalizedProduct : product));
+    setEditingProduct(null);
+    setToast(`${normalizedProduct.name} stock details updated.`);
+  }
+
+  function deleteProduct(product: Product) {
+    if (!window.confirm(`Delete ${product.name} from vehicle stock?`)) return;
+    setProducts((current) => current.filter((entry) => entry.id !== product.id));
+    setBasket((current) => current.filter((line) => line.productId !== product.id));
+    setToast(`${product.name} deleted from vehicle stock.`);
+  }
+
+  function clearStock() {
+    if (!products.length) return;
+    if (!window.confirm("Clear all items from vehicle stock? Delivery history will stay saved.")) return;
+    setProducts([]);
+    setBasket([]);
+    setToast("Vehicle stock cleared. You can now import the updated CSV.");
+  }
+
   return (
     <div className="nasroute-shell">
       <header className="topbar">
@@ -489,9 +524,9 @@ export default function Home() {
 
         {view === "stock" && (
           <section className="view-stack">
-            <div className="page-heading-row"><div><span className="eyebrow">VEHICLE INVENTORY</span><h1>Loaded stock</h1></div><div className="stock-actions"><button className="button subtle compact-button" onClick={() => setShowBulkLoad(true)}><Upload size={16} /> Bulk CSV</button><button className="button primary compact-button" onClick={() => setShowLoad(true)}><Plus size={17} /> Load item</button></div></div>
+            <div className="page-heading-row"><div><span className="eyebrow">VEHICLE INVENTORY</span><h1>Loaded stock</h1></div><div className="stock-actions"><button className="button subtle compact-button" onClick={clearStock} disabled={!products.length}>Clear stock</button><button className="button subtle compact-button" onClick={() => setShowBulkLoad(true)}><Upload size={16} /> Bulk CSV</button><button className="button primary compact-button" onClick={() => setShowLoad(true)}><Plus size={17} /> Load item</button></div></div>
             <div className="inventory-summary"><div><span>ITEM TYPES</span><strong>{products.length}</strong></div><div><span>UNITS ON BOARD</span><strong>{totalUnits}</strong></div><div><span>STOCK VALUE</span><strong>{money(stockValue)}</strong></div></div>
-            <div className="stock-list">{products.map((product) => <div className="stock-card" key={product.id}><div className="stock-card-top"><div className="product-avatar"><Barcode size={19} /></div><div className="watch-copy"><strong>{product.name}</strong><span>{product.sku} · {product.category}</span></div><span className={`stock-badge ${product.quantity <= 10 ? "warning" : "good"}`}>{product.quantity <= 10 ? "LOW" : "READY"}</span></div><div className="stock-card-bottom"><div><span>AVAILABLE</span><strong>{product.quantity}</strong><small>units</small></div><div><span>COST</span><strong>{money(product.cost)}</strong><small>per unit</small></div><div><span>SELLING PRICE</span><strong>{money(product.price)}</strong><small>per unit</small></div><div><span>BARCODES</span><strong>{product.barcodes.length}</strong><small>registered</small></div></div></div>)}</div>
+            <div className="stock-list">{products.map((product) => <div className="stock-card" key={product.id}><div className="stock-card-top"><div className="product-avatar"><Barcode size={19} /></div><div className="watch-copy"><strong>{product.name}</strong><span>{product.sku} · {product.category}</span></div><span className={`stock-badge ${product.quantity <= 10 ? "warning" : "good"}`}>{product.quantity <= 10 ? "LOW" : "READY"}</span></div><div className="stock-card-bottom"><div><span>AVAILABLE</span><strong>{product.quantity}</strong><small>units</small></div><div><span>COST</span><strong>{money(product.cost)}</strong><small>per unit</small></div><div><span>SELLING PRICE</span><strong>{money(product.price)}</strong><small>per unit</small></div><div><span>BARCODES</span><strong>{product.barcodes.length}</strong><small>registered</small></div></div><div className="stock-card-actions"><button className="button subtle compact-button" onClick={() => startEdit(product)}><Pencil size={14} /> Edit item</button><button className="button danger compact-button" onClick={() => deleteProduct(product)}>Delete</button></div></div>)}</div>
           </section>
         )}
 
@@ -515,6 +550,7 @@ export default function Home() {
       {showBasket && <div className="modal-backdrop" onMouseDown={() => setShowBasket(false)}><div className="modal-sheet basket-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">CUSTOMER SUMMARY</span><h2>Ready to hand over</h2><p>Review before stock is deducted.</p></div><button className="icon-button" onClick={() => setShowBasket(false)}><X size={19} /></button></div><div className="basket-detail-list">{basket.map((line) => { const product = products.find((entry) => entry.id === line.productId)!; return <div className="basket-detail-line" key={line.productId}><div><strong>{product.name}</strong><span>{line.quantity} × {money(line.price)}</span></div><strong>{money(line.quantity * line.price)}</strong></div>; })}</div><div className="summary-total"><span>Total to collect</span><strong>{money(basketTotal)}</strong></div><div className="customer-fields"><input value={customer} onChange={(event) => setCustomer(event.target.value)} placeholder="Customer / shop name (optional)" /><input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Payment note (optional)" /></div><button className="button primary full-width" onClick={completeDelivery}><PackageCheck size={18} /> Complete delivery</button><button className="button subtle full-width" onClick={() => setShowBasket(false)}>Keep editing</button></div></div>}
 
       {showLoad && <div className="modal-backdrop" onMouseDown={() => setShowLoad(false)}><div className="modal-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">STOCK LOADING</span><h2>Load vehicle item</h2><p>Register all barcodes that can identify this item.</p></div><button className="icon-button" onClick={() => setShowLoad(false)}><X size={19} /></button></div><div className="load-form"><label>Item name<input value={newProduct.name} onChange={(event) => setNewProduct({ ...newProduct, name: event.target.value })} placeholder="e.g. Mineral water 500ml" /></label><label>Barcode numbers<input value={newProduct.barcodes} onChange={(event) => setNewProduct({ ...newProduct, barcodes: event.target.value })} placeholder="Separate multiple barcodes with commas" /></label><div className="form-grid"><label>Starting quantity<input type="number" min="1" value={newProduct.quantity} onChange={(event) => setNewProduct({ ...newProduct, quantity: event.target.value })} placeholder="0" /></label><label>Cost per unit<input type="number" min="0" step="0.01" value={newProduct.cost} onChange={(event) => setNewProduct({ ...newProduct, cost: event.target.value })} placeholder="0.00" /></label><label>Selling price<input type="number" min="0" step="0.01" value={newProduct.price} onChange={(event) => setNewProduct({ ...newProduct, price: event.target.value })} placeholder="0.00" /></label></div><label>Category<input value={newProduct.category} onChange={(event) => setNewProduct({ ...newProduct, category: event.target.value })} placeholder="General" /></label></div><button className="button dark full-width" onClick={loadStock}><Boxes size={18} /> Add to vehicle stock</button></div></div>}
+      {editingProduct && <div className="modal-backdrop" onMouseDown={() => setEditingProduct(null)}><form className="modal-sheet" onMouseDown={(event) => event.stopPropagation()} onSubmit={saveEditedProduct}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">STOCK MANAGEMENT</span><h2>Edit item</h2><p>Update the live vehicle quantity, prices, code, and barcodes.</p></div><button type="button" className="icon-button" onClick={() => setEditingProduct(null)}><X size={19} /></button></div><div className="load-form"><label>Item code<input value={editingProduct.sku} onChange={(event) => setEditingProduct({ ...editingProduct, sku: event.target.value })} placeholder="e.g. ITEM-001" /></label><label>Item description<input value={editingProduct.name} onChange={(event) => setEditingProduct({ ...editingProduct, name: event.target.value })} placeholder="e.g. Mineral water 500ml" /></label><label>Barcode numbers<input value={editingProduct.barcodes.join(", ")} onChange={(event) => setEditingProduct({ ...editingProduct, barcodes: event.target.value.split(",").map((code) => code.trim()) })} placeholder="Separate multiple barcodes with commas" /></label><div className="form-grid"><label>Vehicle quantity<input type="number" min="0" value={editingProduct.quantity} onChange={(event) => setEditingProduct({ ...editingProduct, quantity: Math.floor(Number(event.target.value)) })} /></label><label>Cost per unit<input type="number" min="0" step="0.01" value={editingProduct.cost} onChange={(event) => setEditingProduct({ ...editingProduct, cost: Number(event.target.value) })} /></label><label>Selling price<input type="number" min="0" step="0.01" value={editingProduct.price} onChange={(event) => setEditingProduct({ ...editingProduct, price: Number(event.target.value) })} /></label></div><label>Category<input value={editingProduct.category} onChange={(event) => setEditingProduct({ ...editingProduct, category: event.target.value })} placeholder="General" /></label></div><button className="button dark full-width" type="submit"><Check size={18} /> Save stock changes</button></form></div>}
 
       {showBulkLoad && <div className="modal-backdrop" onMouseDown={() => setShowBulkLoad(false)}><div className="modal-sheet bulk-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">BULK STOCK LOADING</span><h2>Import from CSV</h2><p>Load many vehicle items in one go. Prices are in QAR.</p></div><button className="icon-button" onClick={() => setShowBulkLoad(false)}><X size={19} /></button></div><div className="csv-instructions"><div className="csv-file-icon"><Barcode size={22} /></div><div><strong>Use the Nasroute format</strong><span>item code, barcode, item description, load van qty, cost, selling price</span></div></div><div className="bulk-actions"><button className="button subtle" onClick={downloadCsvTemplate}><Download size={16} /> Download template</button><button className="button primary" onClick={() => csvInputRef.current?.click()}><Upload size={16} /> Choose CSV file</button><input ref={csvInputRef} className="visually-hidden" type="file" accept=".csv,text/csv" onChange={(event) => { const file = event.target.files?.[0]; if (file) previewCsv(file); event.target.value = ""; }} /></div>{bulkError && <div className="csv-error"><CircleAlert size={17} /> {bulkError}</div>}{bulkPreview.length > 0 && <div className="csv-preview"><div className="csv-preview-heading"><strong>{bulkPreview.length} items ready to import</strong><span>Review loaded details</span></div>{bulkPreview.slice(0, 5).map((product) => <div className="csv-preview-row" key={product.id}><div><strong>{product.sku} · {product.name}</strong><span>{product.barcodes.join(" · ")}</span></div><span>{product.quantity} units</span><span>{money(product.cost)} / {money(product.price)}</span></div>)}{bulkPreview.length > 5 && <div className="csv-more">+ {bulkPreview.length - 5} more items</div>}</div>}<button className="button dark full-width" disabled={!bulkPreview.length} onClick={importCsvItems}><Boxes size={18} /> Import {bulkPreview.length || "items"} to vehicle</button></div></div>}
 

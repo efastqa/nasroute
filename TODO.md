@@ -7,6 +7,8 @@
 - [x] The CSV format includes an item code column that is retained and shown with the imported item.
 - [x] The CSV importer validates required columns and previews imported item details before adding them to vehicle stock.
 - [x] Loaded stock is visible in a clear stock overview with remaining quantities and stock values.
+- [x] Stock management includes editing item code, description, barcodes, quantity, cost, selling price, and category.
+- [x] Stock management includes deleting one item or clearing all vehicle stock with confirmation, while keeping delivery history.
 
 ## Scan-first delivery entry
 - [x] During delivery, the driver can scan an item barcode from the phone camera.
