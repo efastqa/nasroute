@@ -19,6 +19,8 @@ Nasroute is a mobile-first, offline-friendly delivery companion for one Vansale 
 - Delivery history includes a print-friendly report view with a `Print / Save PDF` action for office printing.
 - Each delivery report renders an item table with item code, description, quantity, unit selling price, and line total.
 - The shared snapshot starts empty of demo inventory and demo deliveries so the first live stock load comes from the user's CSV.
+- Password account setup creates separate Admin and Driver users, hashes passwords server-side, stores opaque database sessions, and protects shared stock/delivery APIs behind the session.
+- Admin receives stock-management navigation; Driver receives the scan, delivery, and history workflow with a visible role badge and logout control.
 - The stock screen supports direct edit, delete, and confirmed clear-stock operations so office staff can correct live vehicle inventory without rebuilding the file.
 - Stock and delivery views are accessible from a compact bottom navigation designed for one-handed use.
 

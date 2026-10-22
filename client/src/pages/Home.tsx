@@ -126,6 +126,9 @@ export default function Home() {
   const scannerControlsRef = useRef<{ stop: () => void } | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const lastScannedRef = useRef({ value: "", at: 0 });
+  const currentUser = trpc.auth.me.useQuery();
+  const logout = trpc.auth.logout.useMutation({ onSuccess: () => window.location.reload() });
+  const isAdmin = currentUser.data?.role === "admin";
   const cloudState = trpc.nasroute.getState.useQuery(undefined, { refetchInterval: 5000, refetchIntervalInBackground: true });
   const saveCloudState = trpc.nasroute.saveState.useMutation();
 
@@ -489,7 +492,7 @@ export default function Home() {
             <div className="brand-caption">VANSALE / DRIVER 01</div>
           </div>
         </div>
-        <div className="topbar-actions"><div className={`sync-pill ${cloudState.isError ? "offline" : ""}`}><span /> {cloudState.isError ? "OFFLINE" : saveCloudState.isPending || cloudState.isFetching ? "SYNCING" : "LIVE SYNC"}</div><button className="install-button" onClick={installApp}><Download size={15} /> Install app</button><button className="icon-button ghost" aria-label="Settings"><Settings2 size={19} /></button></div>
+        <div className="topbar-actions"><div className="auth-user-pill"><strong>{currentUser.data?.username}</strong><span>{isAdmin ? "ADMIN" : "DRIVER"}</span></div><div className={`sync-pill ${cloudState.isError ? "offline" : ""}`}><span /> {cloudState.isError ? "OFFLINE" : saveCloudState.isPending || cloudState.isFetching ? "SYNCING" : "LIVE SYNC"}</div><button className="install-button" onClick={installApp}><Download size={15} /> Install app</button><button className="icon-button ghost" aria-label="Sign out" onClick={() => logout.mutate()}><Settings2 size={19} /></button></div>
       </header>
 
       <main className="app-main">
@@ -519,10 +522,10 @@ export default function Home() {
               <div className="metric-card"><span>STOCK VALUE</span><strong>{money(stockValue)}</strong><small>at loaded price</small></div>
             </div>
 
-            <div className="section-heading"><div><span className="eyebrow">VEHICLE CHECK</span><h2>Stock watch</h2></div><button className="text-action" onClick={() => setView("stock")}>View all <ChevronRight size={15} /></button></div>
+            <div className="section-heading"><div><span className="eyebrow">VEHICLE CHECK</span><h2>Stock watch</h2></div>{isAdmin && <button className="text-action" onClick={() => setView("stock")}>View all <ChevronRight size={15} /></button>}</div>
             <div className="stock-watch-list">
               {(lowStock.length ? lowStock : products.slice(0, 3)).map((product) => (
-                <button className="stock-watch-item" key={product.id} onClick={() => { setView("stock"); }}>
+                <button className="stock-watch-item" key={product.id} disabled={!isAdmin} onClick={() => { if (isAdmin) setView("stock"); }}>
                   <div className="product-avatar"><Barcode size={18} /></div>
                   <div className="watch-copy"><strong>{product.name}</strong><span>{product.sku} · {product.category}</span></div>
                   <div className={`stock-number ${product.quantity <= 10 ? "warning" : ""}`}><strong>{product.quantity}</strong><span>left</span></div>
@@ -572,7 +575,7 @@ export default function Home() {
       <nav className="bottom-nav" aria-label="Primary navigation">
         <NavButton active={view === "home"} icon={<Truck size={20} />} label="Today" onClick={() => setView("home")} />
         <NavButton active={view === "scan"} icon={<ScanLine size={20} />} label="Scan" onClick={openScan} accent />
-        <NavButton active={view === "stock"} icon={<Boxes size={20} />} label="Stock" onClick={() => setView("stock")} />
+        {isAdmin && <NavButton active={view === "stock"} icon={<Boxes size={20} />} label="Stock" onClick={() => setView("stock")} />}
         <NavButton active={view === "history"} icon={<Clock3 size={20} />} label="History" onClick={() => setView("history")} />
       </nav>
 

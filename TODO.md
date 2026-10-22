@@ -35,6 +35,12 @@
 ## Live inventory readiness
 - [x] Starter/demo items and demo delivery history are cleared from the shared vehicle snapshot so live stock can be uploaded from CSV.
 
+## Secure account access
+- [x] First-time setup creates separate Admin and Driver accounts with individual passwords.
+- [x] Passwords are hashed server-side and sessions use secure HTTP-only cookies.
+- [x] Nasroute state sync requires a signed-in account; the UI labels the active role and provides logout.
+- [x] Admin sees stock management controls; Driver opens the delivery workflow without the stock-management tab.
+
 ## Shared phone and PC operations
 - [x] Vehicle stock and delivery history are stored in a shared managed database snapshot so PC updates and phone deliveries use the same data.
 - [x] The phone and PC refresh shared stock automatically every five seconds and show live sync status in the header.

@@ -1,6 +1,9 @@
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
 import type { User } from "../../drizzle/schema";
-import { sdk } from "./sdk";
+import { getNasrouteUserBySession } from "../db";
+import { parse } from "cookie";
+
+export const NASROUTE_SESSION_COOKIE = "nasroute_session";
 
 export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
@@ -11,14 +14,19 @@ export type TrpcContext = {
 export async function createContext(
   opts: CreateExpressContextOptions
 ): Promise<TrpcContext> {
-  let user: User | null = null;
-
-  try {
-    user = await sdk.authenticateRequest(opts.req);
-  } catch (error) {
-    // Authentication is optional for public procedures.
-    user = null;
-  }
+  const cookies = parse(opts.req.headers.cookie ?? "");
+  const appUser = await getNasrouteUserBySession(cookies[NASROUTE_SESSION_COOKIE]);
+  const user: User | null = appUser ? {
+    id: appUser.id,
+    openId: `nasroute:${appUser.username}`,
+    name: appUser.username,
+    email: null,
+    loginMethod: "nasroute-password",
+    role: appUser.role,
+    createdAt: appUser.createdAt,
+    updatedAt: appUser.updatedAt,
+    lastSignedIn: appUser.updatedAt,
+  } : null;
 
   return {
     req: opts.req,

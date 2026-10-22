@@ -1,7 +1,11 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertNasrouteState, InsertUser, nasrouteState, users } from "../drizzle/schema";
+import { InsertNasrouteState, InsertUser, nasrouteSessions, nasrouteState, nasrouteUsers, users } from "../drizzle/schema";
 import { ENV } from './_core/env';
+import { promisify } from "node:util";
+import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+
+const scrypt = promisify(scryptCallback);
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -101,6 +105,81 @@ export async function saveNasrouteState(state: Omit<InsertNasrouteState, "id" | 
   await db.insert(nasrouteState).values({ id: 1, ...state }).onDuplicateKeyUpdate({
     set: { products: state.products, deliveries: state.deliveries, updatedAt: new Date() },
   });
+}
+
+function normalizeUsername(username: string) {
+  return username.trim().toLowerCase();
+}
+
+export async function countNasrouteUsers() {
+  const db = await getDb();
+  if (!db) return 0;
+  const result = await db.select({ id: nasrouteUsers.id }).from(nasrouteUsers);
+  return result.length;
+}
+
+async function hashPassword(password: string) {
+  const salt = randomBytes(16).toString("hex");
+  const derived = (await scrypt(password, salt, 64)) as Buffer;
+  return `scrypt$${salt}$${derived.toString("hex")}`;
+}
+
+export async function verifyNasroutePassword(password: string, stored: string) {
+  const [, salt, encoded] = stored.split("$");
+  if (!salt || !encoded) return false;
+  const derived = (await scrypt(password, salt, 64)) as Buffer;
+  const expected = Buffer.from(encoded, "hex");
+  return expected.length === derived.length && timingSafeEqual(expected, derived);
+}
+
+export async function createNasrouteUser(input: { username: string; password: string; role: "admin" | "driver" }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not available");
+  const username = normalizeUsername(input.username);
+  if (!/^[a-z0-9._-]{3,64}$/.test(username)) throw new Error("Username must be 3-64 characters using letters, numbers, dot, dash, or underscore.");
+  if (input.password.length < 8) throw new Error("Password must be at least 8 characters.");
+  const [existing] = await db.select({ id: nasrouteUsers.id }).from(nasrouteUsers).where(eq(nasrouteUsers.username, username)).limit(1);
+  if (existing) throw new Error("That username is already in use.");
+  const passwordHash = await hashPassword(input.password);
+  await db.insert(nasrouteUsers).values({ username, passwordHash, role: input.role });
+  const [created] = await db.select().from(nasrouteUsers).where(eq(nasrouteUsers.username, username)).limit(1);
+  if (!created) throw new Error("Account could not be created.");
+  return created;
+}
+
+export async function getNasrouteUserByUsername(username: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const [user] = await db.select().from(nasrouteUsers).where(eq(nasrouteUsers.username, normalizeUsername(username))).limit(1);
+  return user;
+}
+
+export async function createNasrouteSession(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not available");
+  const id = randomBytes(32).toString("hex");
+  const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 30);
+  await db.insert(nasrouteSessions).values({ id, userId, expiresAt });
+  return { id, expiresAt };
+}
+
+export async function getNasrouteUserBySession(sessionId: string | undefined) {
+  const db = await getDb();
+  if (!db || !sessionId) return undefined;
+  const [session] = await db.select().from(nasrouteSessions).where(eq(nasrouteSessions.id, sessionId)).limit(1);
+  if (!session) return undefined;
+  if (session.expiresAt.getTime() <= Date.now()) {
+    await db.delete(nasrouteSessions).where(eq(nasrouteSessions.id, sessionId));
+    return undefined;
+  }
+  const [user] = await db.select().from(nasrouteUsers).where(eq(nasrouteUsers.id, session.userId)).limit(1);
+  return user;
+}
+
+export async function deleteNasrouteSession(sessionId: string | undefined) {
+  const db = await getDb();
+  if (!db || !sessionId) return;
+  await db.delete(nasrouteSessions).where(eq(nasrouteSessions.id, sessionId));
 }
 
 // TODO: add feature queries here as your schema grows.
