@@ -8,6 +8,7 @@ import {
   Clock3,
   Download,
   History,
+  LogOut,
   Minus,
   PackageCheck,
   Pencil,
@@ -15,7 +16,6 @@ import {
   Printer,
   Search,
   ScanLine,
-  Settings2,
   ShoppingBasket,
   Trash2,
   Truck,
@@ -492,7 +492,7 @@ export default function Home() {
             <div className="brand-caption">VANSALE / DRIVER 01</div>
           </div>
         </div>
-        <div className="topbar-actions"><div className="auth-user-pill"><strong>{currentUser.data?.username}</strong><span>{isAdmin ? "ADMIN" : "DRIVER"}</span></div><div className={`sync-pill ${cloudState.isError ? "offline" : ""}`}><span /> {cloudState.isError ? "OFFLINE" : saveCloudState.isPending || cloudState.isFetching ? "SYNCING" : "LIVE SYNC"}</div><button className="install-button" onClick={installApp}><Download size={15} /> Install app</button><button className="icon-button ghost" aria-label="Sign out" onClick={() => logout.mutate()}><Settings2 size={19} /></button></div>
+        <div className="topbar-actions"><div className="auth-user-pill"><strong>{currentUser.data?.username}</strong><span>{isAdmin ? "ADMIN" : "DRIVER"}</span></div><div className={`sync-pill ${cloudState.isError ? "offline" : ""}`}><span /> {cloudState.isError ? "OFFLINE" : saveCloudState.isPending || cloudState.isFetching ? "SYNCING" : "LIVE SYNC"}</div><button className="install-button" onClick={installApp}><Download size={15} /> Install app</button><button className="signout-button" aria-label="Sign out" onClick={() => logout.mutate()}><LogOut size={15} /><span>Sign out</span></button></div>
       </header>
 
       <main className="app-main">
