@@ -15,7 +15,9 @@ Nasroute is a mobile-first, offline-friendly delivery companion for one Vansale 
 - A successful decoded barcode triggers a short vibration and confirmation beep where the phone/browser permits it, with duplicate-read suppression.
 - The scan result shows the full imported item detail set: barcode(s), description, available vehicle quantity, cost, and selling price.
 - A delivery basket allows multiple scanned items, editable quantity and price, running total, stock guardrails, and a final customer summary before stock is deducted.
+- The scanned-item dialog visibly labels the delivery selling price as changeable, while retaining the standard price for reference.
 - Delivery history includes a print-friendly report view with a `Print / Save PDF` action for office printing.
+- Each delivery report renders an item table with item code, description, quantity, unit selling price, and line total.
 - The shared snapshot starts empty of demo inventory and demo deliveries so the first live stock load comes from the user's CSV.
 - The stock screen supports direct edit, delete, and confirmed clear-stock operations so office staff can correct live vehicle inventory without rebuilding the file.
 - Stock and delivery views are accessible from a compact bottom navigation designed for one-handed use.

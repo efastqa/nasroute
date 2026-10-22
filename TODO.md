@@ -20,6 +20,7 @@
 - [x] After a scan, the item details show the barcode, description, available quantity, cost, and selling price.
 - [x] Manual barcode entry and item search remain available when camera scanning is unavailable.
 - [x] The driver can choose the delivered quantity and selling price for each scanned item.
+- [x] The scanned-item delivery dialog makes the selling price editable and visibly marked as changeable when needed.
 - [x] A delivery can contain multiple scanned items in one basket with running quantities and total value.
 - [x] The app prevents quantities from exceeding available stock.
 
@@ -29,6 +30,7 @@
 - [x] Delivery records include date, delivered items, quantities, prices, totals, and transaction details.
 - [x] The driver can review delivery history after completing a delivery.
 - [x] Delivery history has a print-friendly `Print / Save PDF` action so the driver or office can save a PDF and print it.
+- [x] Printable delivery history lists item code, description, quantity, unit selling price, line total, customer, delivery number, date, and delivery total.
 
 ## Live inventory readiness
 - [x] Starter/demo items and demo delivery history are cleared from the shared vehicle snapshot so live stock can be uploaded from CSV.
