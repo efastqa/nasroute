@@ -31,6 +31,7 @@
 - [x] The driver can review delivery history after completing a delivery.
 - [x] Delivery history has a print-friendly `Print / Save PDF` action so the driver or office can save a PDF and print it.
 - [x] Printable delivery history lists item code, description, quantity, unit selling price, line total, customer, delivery number, date, and delivery total.
+- [x] Each delivery-history card has its own `Print invoice` action that prints only that invoice.
 
 ## Live inventory readiness
 - [x] Starter/demo items and demo delivery history are cleared from the shared vehicle snapshot so live stock can be uploaded from CSV.

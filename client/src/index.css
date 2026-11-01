@@ -210,6 +210,9 @@ h2 { margin-top: 5px; font-size: 22px; letter-spacing: -.04em; line-height: 1; f
 .history-card-detail span, .history-card-detail strong { font-size: 10px; color: var(--muted); }
 .history-card-detail span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-card-detail strong { color: var(--mint-strong); white-space: nowrap; }
+.history-card-detail > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.history-invoice-button { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; min-height: 30px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink-soft); background: var(--surface); font-size: 10px; font-weight: 750; }
+.history-invoice-button:hover { color: var(--signal-dark); border-color: #efc5b7; background: var(--signal-pale); }
 .history-items { padding: 12px 13px 0; background: var(--surface); }
 .history-items-row { display: grid; grid-template-columns: 1.05fr 2fr .45fr .9fr .9fr; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--ink-soft); font-size: 11px; }
 .history-items-row > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -325,6 +328,7 @@ h2 { margin-top: 5px; font-size: 22px; letter-spacing: -.04em; line-height: 1; f
   .history-card-detail { display: block; }
   .history-card-detail strong { display: block; margin-top: 5px; }
   .history-heading-actions { align-items: flex-end; flex-direction: column; gap: 7px; }
+  .history-invoice-button { margin-top: 9px; }
 }
 
 @media print {
@@ -339,4 +343,6 @@ h2 { margin-top: 5px; font-size: 22px; letter-spacing: -.04em; line-height: 1; f
   .history-card, .delivery-row { break-inside: avoid; box-shadow: none; }
   .history-card { border-color: #bfc3c0; }
   .delivery-icon { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .print-hidden { display: none !important; }
+  .history-invoice-button { display: none !important; }
 }

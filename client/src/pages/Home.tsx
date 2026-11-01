@@ -99,6 +99,7 @@ type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Pro
 
 export default function Home() {
   const [view, setView] = useState<View>("scan");
+  const [invoiceToPrintId, setInvoiceToPrintId] = useState<string | null>(null);
   const [products, setProducts] = useState<Product[]>(() => readLocal<Product[]>("nasroute-products", seedProducts).map((product) => ({ ...product, cost: Number(product.cost ?? product.price ?? 0) })));
   const [deliveries, setDeliveries] = useState<Delivery[]>(() => readLocal("nasroute-deliveries", seedDeliveries));
   const [basket, setBasket] = useState<BasketLine[]>([]);
@@ -168,6 +169,12 @@ export default function Home() {
     const timer = window.setTimeout(() => setToast(""), 2800);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  useEffect(() => {
+    const clearInvoicePrint = () => setInvoiceToPrintId(null);
+    window.addEventListener("afterprint", clearInvoicePrint);
+    return () => window.removeEventListener("afterprint", clearInvoicePrint);
+  }, []);
 
   useEffect(() => {
     if (!showCamera) {
@@ -423,6 +430,11 @@ export default function Home() {
     window.print();
   }
 
+  function printInvoice(deliveryId: string) {
+    setInvoiceToPrintId(deliveryId);
+    window.setTimeout(() => window.print(), 80);
+  }
+
   function loadStock() {
     const name = newProduct.name.trim();
     const quantity = Math.floor(Number(newProduct.quantity));
@@ -566,8 +578,8 @@ export default function Home() {
 
         {view === "history" && (
           <section className="view-stack history-page">
-            <div className="page-heading-row"><div><span className="eyebrow">TRANSACTION LOG</span><h1>Delivery history</h1></div><div className="history-heading-actions"><div className="history-total"><strong>{money(deliveries.reduce((sum, delivery) => sum + delivery.total, 0))}</strong><span>all recorded drops</span></div><button className="button subtle compact-button" onClick={printHistory}><Printer size={16} /> Print / Save PDF</button></div></div>
-            <div className="history-list">{deliveries.map((delivery) => <div className="history-card" key={delivery.id}><DeliveryRow delivery={delivery} /><DeliveryItemsTable delivery={delivery} /><div className="history-card-detail"><span>{delivery.customer}</span><strong>{delivery.note}</strong></div></div>)}{!deliveries.length && <div className="empty-state large"><History size={25} /> No deliveries recorded yet.</div>}</div>
+            <div className="page-heading-row"><div><span className="eyebrow">TRANSACTION LOG</span><h1>{invoiceToPrintId ? "Delivery invoice" : "Delivery history"}</h1></div><div className="history-heading-actions"><div className="history-total"><strong>{money(deliveries.reduce((sum, delivery) => sum + delivery.total, 0))}</strong><span>all recorded drops</span></div><button className="button subtle compact-button" onClick={printHistory}><Printer size={16} /> Print / Save PDF</button></div></div>
+            <div className="history-list">{deliveries.map((delivery) => <div className={`history-card ${invoiceToPrintId && invoiceToPrintId !== delivery.id ? "print-hidden" : ""}`} key={delivery.id}><DeliveryRow delivery={delivery} /><DeliveryItemsTable delivery={delivery} /><div className="history-card-detail"><div><span>{delivery.customer}</span><strong>{delivery.note}</strong></div><button className="history-invoice-button" onClick={() => printInvoice(delivery.id)}><Printer size={14} /> Print invoice</button></div></div>)}{!deliveries.length && <div className="empty-state large"><History size={25} /> No deliveries recorded yet.</div>}</div>
           </section>
         )}
       </main>
