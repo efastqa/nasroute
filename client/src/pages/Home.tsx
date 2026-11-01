@@ -50,7 +50,7 @@ type Delivery = {
   createdAt: string;
   customer: string;
   note: string;
-  items: Array<{ productId: string; sku?: string; name: string; quantity: number; price: number; lineTotal: number }>;
+  items: Array<{ productId: string; sku?: string; name: string; quantity: number; cost?: number; price: number; lineTotal: number }>;
   total: number;
 };
 
@@ -241,6 +241,9 @@ export default function Home() {
   const stockValue = products.reduce((sum, product) => sum + product.quantity * product.price, 0);
   const basketTotal = basket.reduce((sum, line) => sum + line.quantity * line.price, 0);
   const basketUnits = basket.reduce((sum, line) => sum + line.quantity, 0);
+  const deliverySalesTotal = deliveries.reduce((sum, delivery) => sum + delivery.total, 0);
+  const deliveryCostTotal = deliveries.reduce((sum, delivery) => sum + delivery.items.reduce((itemSum, item) => itemSum + item.quantity * (item.cost ?? products.find((product) => product.id === item.productId)?.cost ?? 0), 0), 0);
+  const deliveryProfitTotal = deliverySalesTotal - deliveryCostTotal;
   const lowStock = products.filter((product) => product.quantity <= 10);
   const filteredProducts = useMemo(
     () => products.filter((product) => `${product.name} ${product.sku} ${product.barcodes.join(" ")}`.toLowerCase().includes(searchTerm.toLowerCase())),
@@ -334,7 +337,7 @@ export default function Home() {
     if (!basket.length) return;
     const items = basket.map((line) => {
       const product = products.find((entry) => entry.id === line.productId)!;
-      return { productId: product.id, sku: product.sku, name: product.name, quantity: line.quantity, price: line.price, lineTotal: line.quantity * line.price };
+      return { productId: product.id, sku: product.sku, name: product.name, quantity: line.quantity, cost: product.cost, price: line.price, lineTotal: line.quantity * line.price };
     });
     const delivery: Delivery = {
       id: `NS-${1049 + deliveries.length}`,
@@ -578,7 +581,8 @@ export default function Home() {
 
         {view === "history" && (
           <section className="view-stack history-page">
-            <div className="page-heading-row"><div><span className="eyebrow">TRANSACTION LOG</span><h1>{invoiceToPrintId ? "Delivery invoice" : "Delivery history"}</h1></div><div className="history-heading-actions"><div className="history-total"><strong>{money(deliveries.reduce((sum, delivery) => sum + delivery.total, 0))}</strong><span>all recorded drops</span></div><button className="button subtle compact-button" onClick={printHistory}><Printer size={16} /> Print / Save PDF</button></div></div>
+            <div className="page-heading-row"><div><span className="eyebrow">TRANSACTION LOG</span><h1>{invoiceToPrintId ? "Delivery invoice" : "Delivery history"}</h1></div><div className="history-heading-actions"><div className="history-total"><strong>{money(deliverySalesTotal)}</strong><span>all recorded drops</span></div><button className="button subtle compact-button" onClick={printHistory}><Printer size={16} /> Print / Save PDF</button></div></div>
+            {isAdmin && !invoiceToPrintId && <div className="admin-report"><div className="admin-report-heading"><div><span className="eyebrow">ADMIN REPORT</span><h2>Sales &amp; profit summary</h2></div><span>{deliveries.length} {deliveries.length === 1 ? "delivery" : "deliveries"}</span></div><div className="admin-report-grid"><div><span>TOTAL SALES</span><strong>{money(deliverySalesTotal)}</strong></div><div><span>TOTAL COST</span><strong>{money(deliveryCostTotal)}</strong></div><div className="profit"><span>GROSS PROFIT</span><strong>{money(deliveryProfitTotal)}</strong></div></div></div>}
             <div className="history-list">{deliveries.map((delivery) => <div className={`history-card ${invoiceToPrintId && invoiceToPrintId !== delivery.id ? "print-hidden" : ""}`} key={delivery.id}><DeliveryRow delivery={delivery} /><DeliveryItemsTable delivery={delivery} /><div className="history-card-detail"><div><span>{delivery.customer}</span><strong>{delivery.note}</strong></div><button className="history-invoice-button" onClick={() => printInvoice(delivery.id)}><Printer size={14} /> Print invoice</button></div></div>)}{!deliveries.length && <div className="empty-state large"><History size={25} /> No deliveries recorded yet.</div>}</div>
           </section>
         )}
