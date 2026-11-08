@@ -147,6 +147,15 @@ export async function createNasrouteUser(input: { username: string; password: st
   return created;
 }
 
+export async function updateNasroutePassword(username: string, password: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not available");
+  if (password.length < 8) throw new Error("Password must be at least 8 characters.");
+  const user = await getNasrouteUserByUsername(username);
+  if (!user) throw new Error("Nasroute account not found.");
+  await db.update(nasrouteUsers).set({ passwordHash: await hashPassword(password), updatedAt: new Date() }).where(eq(nasrouteUsers.id, user.id));
+}
+
 export async function getNasrouteUserByUsername(username: string) {
   const db = await getDb();
   if (!db) return undefined;
