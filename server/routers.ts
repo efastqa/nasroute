@@ -57,18 +57,19 @@ export const appRouter = router({
   nasroute: router({
     getState: protectedProcedure.query(async () => {
       const state = await getNasrouteState();
-      if (!state) return { exists: false as const, products: [], deliveries: [], updatedAt: null };
+      if (!state) return { exists: false as const, products: [], deliveries: [], masterItems: [], updatedAt: null };
       return {
         exists: true as const,
         products: JSON.parse(state.products) as unknown[],
         deliveries: JSON.parse(state.deliveries) as unknown[],
+        masterItems: JSON.parse(state.masterItems || "[]") as unknown[],
         updatedAt: state.updatedAt.toISOString(),
       };
     }),
     saveState: protectedProcedure
-      .input(z.object({ products: z.array(z.unknown()), deliveries: z.array(z.unknown()) }))
+      .input(z.object({ products: z.array(z.unknown()), deliveries: z.array(z.unknown()), masterItems: z.array(z.unknown()).optional() }))
       .mutation(async ({ input }) => {
-        await saveNasrouteState({ products: JSON.stringify(input.products), deliveries: JSON.stringify(input.deliveries) });
+        await saveNasrouteState({ products: JSON.stringify(input.products), deliveries: JSON.stringify(input.deliveries), ...(input.masterItems ? { masterItems: JSON.stringify(input.masterItems) } : {}) });
         return { ok: true as const };
       }),
   }),

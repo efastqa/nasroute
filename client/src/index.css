@@ -214,6 +214,20 @@ h2 { margin-top: 5px; font-size: 22px; letter-spacing: -.04em; line-height: 1; f
 .admin-report-grid strong { color: var(--ink); font-size: 18px; letter-spacing: -.04em; }
 .admin-report-grid .profit { background: var(--mint); }
 .admin-report-grid .profit strong { color: var(--mint-strong); }
+.master-catalog { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid #d9dfe1; border-radius: var(--radius); background: #f8faf9; }
+.master-catalog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.master-catalog-heading h2 { margin-top: 5px; font-size: 20px; letter-spacing: -.04em; }
+.master-catalog-heading p { margin-top: 4px; color: var(--muted); font-size: 11px; }
+.master-catalog-heading > strong { color: var(--ink-soft); font-size: 12px; }
+.master-search { min-height: 40px; padding: 0 11px; border: 1px solid var(--line); border-radius: 9px; outline: 0; background: var(--surface); color: var(--ink); font-size: 12px; }
+.master-search:focus { border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-pale); }
+.master-catalog-list { display: flex; flex-direction: column; gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--line); }
+.master-catalog-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; background: var(--surface); }
+.master-catalog-row > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.master-catalog-row div strong { font-size: 12px; }
+.master-catalog-row div span { overflow: hidden; color: var(--ink-soft); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.master-catalog-row div small { color: var(--muted); font-size: 9px; }
+.master-catalog-row > strong { color: var(--mint-strong); font-size: 13px; white-space: nowrap; }
 .history-card { padding: 0; overflow: hidden; }
 .history-card .delivery-row { border: 0; border-radius: 0; }
 .history-card-detail { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 13px; border-top: 1px solid var(--line); background: var(--surface-warm); }

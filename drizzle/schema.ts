@@ -30,6 +30,7 @@ export const nasrouteState = mysqlTable("nasrouteState", {
   id: int("id").primaryKey(),
   products: text("products").notNull(),
   deliveries: text("deliveries").notNull(),
+  masterItems: text("masterItems").notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 

@@ -39,6 +39,14 @@ type Product = {
   price: number;
 };
 
+type MasterItem = {
+  id: string;
+  sku: string;
+  name: string;
+  barcode: string;
+  price: number;
+};
+
 type BasketLine = {
   productId: string;
   quantity: number;
@@ -95,16 +103,19 @@ const parseCsv = (text: string) => {
 };
 const normalizeHeader = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
 const csvTemplate = "item code,barcode,item description,load van qty,cost,selling price\nITEM-001,6291003009999,Sample item,24,3.50,5.00\n";
+const masterCsvTemplate = "item code,barcode,item description,selling price\nITEM-001,6291003009999,Sample item,5.00\n";
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
 export default function Home() {
   const [view, setView] = useState<View>("scan");
   const [invoiceToPrintId, setInvoiceToPrintId] = useState<string | null>(null);
   const [products, setProducts] = useState<Product[]>(() => readLocal<Product[]>("nasroute-products", seedProducts).map((product) => ({ ...product, cost: Number(product.cost ?? product.price ?? 0) })));
+  const [masterItems, setMasterItems] = useState<MasterItem[]>(() => readLocal<MasterItem[]>("nasroute-master-items", []));
   const [deliveries, setDeliveries] = useState<Delivery[]>(() => readLocal("nasroute-deliveries", seedDeliveries));
   const [basket, setBasket] = useState<BasketLine[]>([]);
   const [barcode, setBarcode] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [masterSearch, setMasterSearch] = useState("");
   const [scanMessage, setScanMessage] = useState("Point the camera at a product barcode, or enter it below.");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [editQuantity, setEditQuantity] = useState("1");
@@ -113,8 +124,11 @@ export default function Home() {
   const [showLoad, setShowLoad] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [showBulkLoad, setShowBulkLoad] = useState(false);
+  const [showMasterLoad, setShowMasterLoad] = useState(false);
   const [bulkPreview, setBulkPreview] = useState<Product[]>([]);
+  const [masterPreview, setMasterPreview] = useState<MasterItem[]>([]);
   const [bulkError, setBulkError] = useState("");
+  const [masterError, setMasterError] = useState("");
   const [showCamera, setShowCamera] = useState(false);
   const [customer, setCustomer] = useState("");
   const [note, setNote] = useState("");
@@ -123,6 +137,7 @@ export default function Home() {
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [newProduct, setNewProduct] = useState({ name: "", barcodes: "", quantity: "", cost: "", price: "", category: "General" });
   const csvInputRef = useRef<HTMLInputElement | null>(null);
+  const masterCsvInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const scannerControlsRef = useRef<{ stop: () => void } | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -144,17 +159,18 @@ export default function Home() {
     if (cloudState.data?.exists) {
       setProducts(cloudState.data.products as Product[]);
       setDeliveries(cloudState.data.deliveries as Delivery[]);
+      setMasterItems((cloudState.data.masterItems ?? []) as MasterItem[]);
     } else if (cloudState.data && !cloudState.data.exists) {
-      saveCloudState.mutate({ products, deliveries });
+      saveCloudState.mutate({ products, deliveries, masterItems });
     }
     setCloudHydrated(true);
   }, [cloudHydrated, cloudState.data, cloudState.isError]);
 
   useEffect(() => {
     if (!cloudHydrated) return;
-    const timer = window.setTimeout(() => saveCloudState.mutate({ products, deliveries }), 700);
+    const timer = window.setTimeout(() => saveCloudState.mutate({ products, deliveries, masterItems }), 700);
     return () => window.clearTimeout(timer);
-  }, [products, deliveries, cloudHydrated]);
+  }, [products, deliveries, masterItems, cloudHydrated]);
 
   useEffect(() => {
     window.localStorage.setItem("nasroute-products", JSON.stringify(products));
@@ -163,6 +179,10 @@ export default function Home() {
   useEffect(() => {
     window.localStorage.setItem("nasroute-deliveries", JSON.stringify(deliveries));
   }, [deliveries]);
+
+  useEffect(() => {
+    window.localStorage.setItem("nasroute-master-items", JSON.stringify(masterItems));
+  }, [masterItems]);
 
   useEffect(() => {
     if (!toast) return;
@@ -248,6 +268,10 @@ export default function Home() {
   const filteredProducts = useMemo(
     () => products.filter((product) => `${product.name} ${product.sku} ${product.barcodes.join(" ")}`.toLowerCase().includes(searchTerm.toLowerCase())),
     [products, searchTerm],
+  );
+  const filteredMasterItems = useMemo(
+    () => masterItems.filter((item) => `${item.sku} ${item.name} ${item.barcode}`.toLowerCase().includes(masterSearch.toLowerCase())),
+    [masterItems, masterSearch],
   );
 
   function openScan() {
@@ -419,6 +443,55 @@ export default function Home() {
     URL.revokeObjectURL(url);
   }
 
+  function previewMasterCsv(file: File) {
+    setMasterError("");
+    setMasterPreview([]);
+    void file.text().then((text) => {
+      const rows = parseCsv(text);
+      if (rows.length < 2) { setMasterError("The master CSV needs a header row and at least one item row."); return; }
+      const headers = rows[0].map(normalizeHeader);
+      const indexOf = (...names: string[]) => headers.findIndex((header) => names.includes(header));
+      const codeIndex = indexOf("itemcode", "productcode", "sku", "code");
+      const barcodeIndex = indexOf("barcode", "barcodes", "itembarcode");
+      const descriptionIndex = indexOf("itemdescription", "description", "itemname", "name");
+      const priceIndex = indexOf("sellingprice", "price", "saleprice");
+      if ([codeIndex, barcodeIndex, descriptionIndex, priceIndex].some((index) => index < 0)) { setMasterError("Required columns: item code, barcode, item description, selling price."); return; }
+      const parsed: MasterItem[] = [];
+      let parseError = "";
+      rows.slice(1).forEach((row, rowNumber) => {
+        if (parseError) return;
+        const sku = csvCell(row[codeIndex] ?? "");
+        const barcode = csvCell(row[barcodeIndex] ?? "");
+        const name = csvCell(row[descriptionIndex] ?? "");
+        const price = Number(csvCell(row[priceIndex] ?? ""));
+        if (!sku && !barcode && !name && !row.some((value) => value.trim())) return;
+        if (!sku || !barcode || !name || !Number.isFinite(price) || price < 0) { parseError = `Row ${rowNumber + 1} needs a valid item code, barcode, description, and selling price.`; return; }
+        parsed.push({ id: `master-${Date.now()}-${rowNumber}`, sku, barcode, name, price });
+      });
+      if (parseError) { setMasterError(parseError); return; }
+      if (!parsed.length) { setMasterError("No valid master rows were found in this CSV."); return; }
+      setMasterPreview(parsed);
+    }).catch(() => setMasterError("This master CSV could not be read. Please choose a valid .csv file."));
+  }
+
+  function importMasterItems() {
+    if (!masterPreview.length) return;
+    setMasterItems(masterPreview);
+    setShowMasterLoad(false);
+    setMasterPreview([]);
+    setMasterError("");
+    setToast(`${masterPreview.length} master item${masterPreview.length === 1 ? "" : "s"} updated. Vehicle stock was not changed.`);
+  }
+
+  function downloadMasterCsvTemplate() {
+    const url = URL.createObjectURL(new Blob([masterCsvTemplate], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "nasroute-master-price-description-template.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function installApp() {
     if (!installPrompt) {
       setToast("On iPhone use Share → Add to Home Screen. On Android use the browser menu → Install app.");
@@ -573,8 +646,8 @@ export default function Home() {
 
         {view === "stock" && (
           <section className="view-stack">
-            <div className="page-heading-row"><div><span className="eyebrow">VEHICLE INVENTORY</span><h1>Loaded stock</h1></div><div className="stock-actions"><button className="button subtle compact-button" onClick={clearStock} disabled={!products.length}>Clear stock</button><button className="button subtle compact-button" onClick={() => setShowBulkLoad(true)}><Upload size={16} /> Bulk CSV</button><button className="button primary compact-button" onClick={() => setShowLoad(true)}><Plus size={17} /> Load item</button></div></div>
-            <div className="inventory-summary"><div><span>ITEM TYPES</span><strong>{products.length}</strong></div><div><span>UNITS ON BOARD</span><strong>{totalUnits}</strong></div><div><span>COST VALUE</span><strong>{money(costValue)}</strong></div><div><span>STOCK VALUE</span><strong>{money(stockValue)}</strong></div></div>
+            <div className="page-heading-row"><div><span className="eyebrow">VEHICLE INVENTORY</span><h1>Loaded stock</h1></div><div className="stock-actions"><button className="button subtle compact-button" onClick={clearStock} disabled={!products.length}>Clear stock</button><button className="button subtle compact-button" onClick={() => setShowMasterLoad(true)}><Search size={16} /> Master CSV</button><button className="button subtle compact-button" onClick={() => setShowBulkLoad(true)}><Upload size={16} /> Bulk CSV</button><button className="button primary compact-button" onClick={() => setShowLoad(true)}><Plus size={17} /> Load item</button></div></div>
+            <div className="inventory-summary"><div><span>ITEM TYPES</span><strong>{products.length}</strong></div><div><span>UNITS ON BOARD</span><strong>{totalUnits}</strong></div><div><span>COST VALUE</span><strong>{money(costValue)}</strong></div><div><span>STOCK VALUE</span><strong>{money(stockValue)}</strong></div></div><div className="master-catalog"><div className="master-catalog-heading"><div><span className="eyebrow">REFERENCE ONLY</span><h2>Master prices &amp; descriptions</h2><p>This catalog does not load or remove vehicle stock.</p></div><strong>{masterItems.length} items</strong></div><input className="master-search" value={masterSearch} onChange={(event) => setMasterSearch(event.target.value)} placeholder="Search item code, barcode, or description" />{masterItems.length ? <div className="master-catalog-list">{filteredMasterItems.slice(0, 12).map((item) => <div className="master-catalog-row" key={item.id}><div><strong>{item.sku}</strong><span>{item.name}</span><small>{item.barcode}</small></div><strong>{money(item.price)}</strong></div>)}{filteredMasterItems.length > 12 && <span className="csv-more">+ {filteredMasterItems.length - 12} more items</span>}</div> : <div className="quiet-state"><Search size={17} /> Upload a Master CSV to check descriptions and prices here.</div>}</div>
             <div className="stock-list">{products.map((product) => <div className="stock-card" key={product.id}><div className="stock-card-top"><div className="product-avatar"><Barcode size={19} /></div><div className="watch-copy"><strong>{product.name}</strong><span>{product.sku} · {product.category}</span></div><span className={`stock-badge ${product.quantity <= 10 ? "warning" : "good"}`}>{product.quantity <= 10 ? "LOW" : "READY"}</span></div><div className="stock-card-bottom"><div><span>AVAILABLE</span><strong>{product.quantity}</strong><small>units</small></div><div><span>COST</span><strong>{money(product.cost)}</strong><small>per unit</small></div><div><span>SELLING PRICE</span><strong>{money(product.price)}</strong><small>per unit</small></div><div><span>BARCODES</span><strong>{product.barcodes.length}</strong><small>registered</small></div></div><div className="stock-card-actions"><button className="button subtle compact-button" onClick={() => startEdit(product)}><Pencil size={14} /> Edit item</button><button className="button danger compact-button" onClick={() => deleteProduct(product)}>Delete</button></div></div>)}</div>
           </section>
         )}
@@ -602,6 +675,7 @@ export default function Home() {
       {showLoad && <div className="modal-backdrop" onMouseDown={() => setShowLoad(false)}><div className="modal-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">STOCK LOADING</span><h2>Load vehicle item</h2><p>Register all barcodes that can identify this item.</p></div><button className="icon-button" onClick={() => setShowLoad(false)}><X size={19} /></button></div><div className="load-form"><label>Item name<input value={newProduct.name} onChange={(event) => setNewProduct({ ...newProduct, name: event.target.value })} placeholder="e.g. Mineral water 500ml" /></label><label>Barcode numbers<input value={newProduct.barcodes} onChange={(event) => setNewProduct({ ...newProduct, barcodes: event.target.value })} placeholder="Separate multiple barcodes with commas" /></label><div className="form-grid"><label>Starting quantity<input type="number" min="1" value={newProduct.quantity} onChange={(event) => setNewProduct({ ...newProduct, quantity: event.target.value })} placeholder="0" /></label><label>Cost per unit<input type="number" min="0" step="0.01" value={newProduct.cost} onChange={(event) => setNewProduct({ ...newProduct, cost: event.target.value })} placeholder="0.00" /></label><label>Selling price<input type="number" min="0" step="0.01" value={newProduct.price} onChange={(event) => setNewProduct({ ...newProduct, price: event.target.value })} placeholder="0.00" /></label></div><label>Category<input value={newProduct.category} onChange={(event) => setNewProduct({ ...newProduct, category: event.target.value })} placeholder="General" /></label></div><button className="button dark full-width" onClick={loadStock}><Boxes size={18} /> Add to vehicle stock</button></div></div>}
       {editingProduct && <div className="modal-backdrop" onMouseDown={() => setEditingProduct(null)}><form className="modal-sheet" onMouseDown={(event) => event.stopPropagation()} onSubmit={saveEditedProduct}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">STOCK MANAGEMENT</span><h2>Edit item</h2><p>Update the live vehicle quantity, prices, code, and barcodes.</p></div><button type="button" className="icon-button" onClick={() => setEditingProduct(null)}><X size={19} /></button></div><div className="load-form"><label>Item code<input value={editingProduct.sku} onChange={(event) => setEditingProduct({ ...editingProduct, sku: event.target.value })} placeholder="e.g. ITEM-001" /></label><label>Item description<input value={editingProduct.name} onChange={(event) => setEditingProduct({ ...editingProduct, name: event.target.value })} placeholder="e.g. Mineral water 500ml" /></label><label>Barcode numbers<input value={editingProduct.barcodes.join(", ")} onChange={(event) => setEditingProduct({ ...editingProduct, barcodes: event.target.value.split(",").map((code) => code.trim()) })} placeholder="Separate multiple barcodes with commas" /></label><div className="form-grid"><label>Vehicle quantity<input type="number" min="0" value={editingProduct.quantity} onChange={(event) => setEditingProduct({ ...editingProduct, quantity: Math.floor(Number(event.target.value)) })} /></label><label>Cost per unit<input type="number" min="0" step="0.01" value={editingProduct.cost} onChange={(event) => setEditingProduct({ ...editingProduct, cost: Number(event.target.value) })} /></label><label>Selling price<input type="number" min="0" step="0.01" value={editingProduct.price} onChange={(event) => setEditingProduct({ ...editingProduct, price: Number(event.target.value) })} /></label></div><label>Category<input value={editingProduct.category} onChange={(event) => setEditingProduct({ ...editingProduct, category: event.target.value })} placeholder="General" /></label></div><button className="button dark full-width" type="submit"><Check size={18} /> Save stock changes</button></form></div>}
 
+      {showMasterLoad && <div className="modal-backdrop" onMouseDown={() => setShowMasterLoad(false)}><div className="modal-sheet bulk-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">REFERENCE CATALOG</span><h2>Master prices &amp; descriptions</h2><p>This file is for checking details only. It does not change vehicle stock.</p></div><button className="icon-button" onClick={() => setShowMasterLoad(false)}><X size={19} /></button></div><div className="csv-instructions"><div className="csv-file-icon"><Search size={22} /></div><div><strong>Master CSV format</strong><span>item code, barcode, item description, selling price</span></div></div><div className="bulk-actions"><button className="button subtle" onClick={downloadMasterCsvTemplate}><Download size={16} /> Download template</button><button className="button primary" onClick={() => masterCsvInputRef.current?.click()}><Upload size={16} /> Choose master CSV</button><input ref={masterCsvInputRef} className="visually-hidden" type="file" accept=".csv,text/csv" onChange={(event) => { const file = event.target.files?.[0]; if (file) previewMasterCsv(file); event.target.value = ""; }} /></div>{masterError && <div className="csv-error"><CircleAlert size={17} /> {masterError}</div>}{masterPreview.length > 0 && <div className="csv-preview"><div className="csv-preview-heading"><strong>{masterPreview.length} master items ready</strong><span>Existing master catalog will be replaced</span></div>{masterPreview.slice(0, 5).map((item) => <div className="csv-preview-row" key={item.id}><div><strong>{item.sku} · {item.name}</strong><span>{item.barcode}</span></div><span>{money(item.price)}</span></div>)}{masterPreview.length > 5 && <div className="csv-more">+ {masterPreview.length - 5} more items</div>}</div>}<button className="button dark full-width" disabled={!masterPreview.length} onClick={importMasterItems}><Search size={18} /> Replace master catalog</button></div></div>}
       {showBulkLoad && <div className="modal-backdrop" onMouseDown={() => setShowBulkLoad(false)}><div className="modal-sheet bulk-sheet" onMouseDown={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="modal-heading"><div><span className="eyebrow">BULK STOCK LOADING</span><h2>Import from CSV</h2><p>Load many vehicle items in one go. Prices are in QAR.</p></div><button className="icon-button" onClick={() => setShowBulkLoad(false)}><X size={19} /></button></div><div className="csv-instructions"><div className="csv-file-icon"><Barcode size={22} /></div><div><strong>Use the Nasroute format</strong><span>item code, barcode, item description, load van qty, cost, selling price</span></div></div><div className="bulk-actions"><button className="button subtle" onClick={downloadCsvTemplate}><Download size={16} /> Download template</button><button className="button primary" onClick={() => csvInputRef.current?.click()}><Upload size={16} /> Choose CSV file</button><input ref={csvInputRef} className="visually-hidden" type="file" accept=".csv,text/csv" onChange={(event) => { const file = event.target.files?.[0]; if (file) previewCsv(file); event.target.value = ""; }} /></div>{bulkError && <div className="csv-error"><CircleAlert size={17} /> {bulkError}</div>}{bulkPreview.length > 0 && <div className="csv-preview"><div className="csv-preview-heading"><strong>{bulkPreview.length} items ready to import</strong><span>Review loaded details</span></div>{bulkPreview.slice(0, 5).map((product) => <div className="csv-preview-row" key={product.id}><div><strong>{product.sku} · {product.name}</strong><span>{product.barcodes.join(" · ")}</span></div><span>{product.quantity} units</span><span>{money(product.cost)} / {money(product.price)}</span></div>)}{bulkPreview.length > 5 && <div className="csv-more">+ {bulkPreview.length - 5} more items</div>}</div>}<button className="button dark full-width" disabled={!bulkPreview.length} onClick={importCsvItems}><Boxes size={18} /> Import {bulkPreview.length || "items"} to vehicle</button></div></div>}
 
       {toast && <div className="toast"><Check size={17} /> {toast}</div>}

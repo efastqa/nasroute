@@ -99,12 +99,12 @@ export async function getNasrouteState() {
   return result[0];
 }
 
-export async function saveNasrouteState(state: Omit<InsertNasrouteState, "id" | "updatedAt">) {
+export async function saveNasrouteState(state: Omit<InsertNasrouteState, "id" | "updatedAt" | "masterItems"> & { masterItems?: string }) {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
-  await db.insert(nasrouteState).values({ id: 1, ...state }).onDuplicateKeyUpdate({
-    set: { products: state.products, deliveries: state.deliveries, updatedAt: new Date() },
-  });
+  const updateSet: { products: string; deliveries: string; masterItems?: string; updatedAt: Date } = { products: state.products, deliveries: state.deliveries, updatedAt: new Date() };
+  if (state.masterItems !== undefined) updateSet.masterItems = state.masterItems;
+  await db.insert(nasrouteState).values({ id: 1, masterItems: state.masterItems ?? "[]", ...state }).onDuplicateKeyUpdate({ set: updateSet });
 }
 
 function normalizeUsername(username: string) {
