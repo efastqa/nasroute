@@ -34,6 +34,7 @@
 - [x] Each delivery-history card has its own `Print invoice` action that prints only that invoice.
 - [x] Admin-only Delivery history includes total sales, total cost, and gross profit calculated from delivered quantities, stored unit costs, and selling prices.
 - [x] Scanned-item delivery quantity uses an unclamped phone-friendly draft while typing, normalizes on blur to available stock, selects the current value on focus, and keeps plus/minus controls available.
+- [x] Scanned-item modal includes a visible Cancel action and a Scan another action that closes the item without adding it and reopens scanning.
 
 ## Live inventory readiness
 - [x] Starter/demo items and demo delivery history are cleared from the shared vehicle snapshot so live stock can be uploaded from CSV.

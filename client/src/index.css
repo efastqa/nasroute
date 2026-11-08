@@ -263,6 +263,8 @@ h2 { margin-top: 5px; font-size: 22px; letter-spacing: -.04em; line-height: 1; f
 .stepper strong { font-size: 19px; }
 .quantity-editor { width: 100px; min-height: 44px; border: 0; outline: 0; background: transparent; color: var(--ink); text-align: center; font-size: 26px; font-weight: 850; }
 .quantity-editor:focus { border-radius: 8px; background: var(--surface); box-shadow: 0 0 0 3px var(--signal-pale); }
+.item-modal-actions { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; margin-top: 11px; }
+.item-modal-actions .button { min-height: 42px; }
 .money-input span { padding-left: 13px; color: var(--muted); }
 .money-input input { min-width: 0; width: 100%; border: 0; outline: 0; padding: 0 11px; background: transparent; font-weight: 750; color: var(--ink); }
 .line-total, .summary-total { display: flex; align-items: center; justify-content: space-between; padding: 15px 0; margin: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--ink-soft); font-size: 12px; }
