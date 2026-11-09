@@ -207,10 +207,12 @@ export default function Home() {
     const start = async () => {
       if (!window.isSecureContext && window.location.hostname !== "localhost") {
         setScanMessage("Camera access needs a secure HTTPS connection. Type the barcode below if needed.");
+        setShowCamera(false);
         return;
       }
       if (!navigator.mediaDevices?.getUserMedia || !videoRef.current) {
         setScanMessage("This browser cannot access the camera. Type or search for the barcode below.");
+        setShowCamera(false);
         return;
       }
       try {
@@ -244,7 +246,8 @@ export default function Home() {
         if (cancelled) controls.stop();
         else scannerControlsRef.current = controls;
       } catch {
-        setScanMessage("Camera permission was blocked or unavailable. Allow camera access in browser settings, then try again.");
+        setScanMessage("Camera permission is blocked or unavailable. Allow camera access in browser/site settings, then tap Use camera to retry.");
+        setShowCamera(false);
       }
     };
     void start();

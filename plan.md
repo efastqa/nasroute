@@ -24,6 +24,7 @@ Nasroute is a mobile-first, offline-friendly delivery companion for one Vansale 
 - The scanned-item modal offers Cancel and Scan another actions so a mistaken scan can be dismissed or replaced before adding it to the delivery basket.
 - Admin can upload a separate shared Master CSV with item code, barcode, description, and selling price; the reference catalog is searchable and explicitly does not add, remove, or change vehicle stock.
 - The existing Bulk CSV remains the only vehicle-loading import and continues to require load van quantity, cost, and selling price.
+- Camera permission and unsupported-browser failures return to the Use camera control with a clear retry instruction, while barcode text entry remains available as a fallback.
 - The shared snapshot starts empty of demo inventory and demo deliveries so the first live stock load comes from the user's CSV.
 - Password account setup creates separate Admin and Driver users, hashes passwords server-side, stores opaque database sessions, and protects shared stock/delivery APIs behind the session.
 - Admin receives stock-management navigation; Driver receives the scan, delivery, and history workflow with a visible role badge and logout control.

@@ -37,6 +37,7 @@
 - [x] Scanned-item modal includes a visible Cancel action and a Scan another action that closes the item without adding it and reopens scanning.
 - [x] Admin can upload one separate Master CSV containing item code, barcode, item description, and selling price for reference-only lookup; it does not change vehicle stock.
 - [x] Existing Bulk CSV remains the vehicle stock loader with quantity and cost fields.
+- [x] Camera permission or unsupported-browser failures return to the Use camera button with a clear retry instruction instead of leaving a blank camera frame.
 
 ## Live inventory readiness
 - [x] Starter/demo items and demo delivery history are cleared from the shared vehicle snapshot so live stock can be uploaded from CSV.
