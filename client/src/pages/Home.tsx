@@ -142,6 +142,7 @@ export default function Home() {
   const scannerControlsRef = useRef<{ stop: () => void } | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const lastScannedRef = useRef({ value: "", at: 0 });
+  const lastCloudUpdatedAtRef = useRef<string | null>(null);
   const currentUser = trpc.auth.me.useQuery();
   const logout = trpc.auth.logout.useMutation({ onSuccess: () => window.location.reload() });
   const isAdmin = currentUser.data?.role === "admin";
@@ -155,15 +156,26 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (cloudHydrated || (!cloudState.data && !cloudState.isError)) return;
+    if (!cloudState.data && !cloudState.isError) return;
     if (cloudState.data?.exists) {
-      setProducts(cloudState.data.products as Product[]);
-      setDeliveries(cloudState.data.deliveries as Delivery[]);
-      setMasterItems((cloudState.data.masterItems ?? []) as MasterItem[]);
+      const isNewRemoteSnapshot = cloudState.data.updatedAt !== lastCloudUpdatedAtRef.current;
+      if (!cloudHydrated || isNewRemoteSnapshot) {
+        const nextProducts = cloudState.data.products as Product[];
+        setProducts(nextProducts);
+        setDeliveries(cloudState.data.deliveries as Delivery[]);
+        setMasterItems((cloudState.data.masterItems ?? []) as MasterItem[]);
+        setBasket((current) => current.filter((line) => nextProducts.some((product) => product.id === line.productId && product.quantity > 0)));
+        if (nextProducts.length === 0) {
+          setSelectedProduct(null);
+          setShowCamera(false);
+          setScanMessage("Vehicle stock is empty. Ask Admin to load stock before scanning.");
+        }
+        lastCloudUpdatedAtRef.current = cloudState.data.updatedAt;
+      }
     } else if (cloudState.data && !cloudState.data.exists) {
       saveCloudState.mutate({ products, deliveries, masterItems });
     }
-    setCloudHydrated(true);
+    if (!cloudHydrated) setCloudHydrated(true);
   }, [cloudHydrated, cloudState.data, cloudState.isError]);
 
   useEffect(() => {

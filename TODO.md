@@ -50,5 +50,5 @@
 
 ## Shared phone and PC operations
 - [x] Vehicle stock and delivery history are stored in a shared managed database snapshot so PC updates and phone deliveries use the same data.
-- [x] The phone and PC refresh shared stock automatically every five seconds and show live sync status in the header.
+- [x] The phone and PC refresh shared stock automatically every five seconds, apply changed snapshots to the active session, and show live sync status in the header; clearing stock in Admin therefore clears it in Driver too.
 - [x] Nasroute can be installed to the driver's phone home screen as a standalone PWA with an Install app action and browser fallback instructions.
